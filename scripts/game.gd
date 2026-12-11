@@ -2147,6 +2147,8 @@ func _run_tests(args: PackedStringArray) -> void:
 			if _all_goals_done():
 				wins += 1
 				left_sum += moves_left
+			elif runs <= 3:
+				print("  kaybetti, kalan hedef: ", goals)
 			total_err += integrity_errors
 		summary.append("seviye %2d: kazanma %d/%d  ort. kalan hamle %.1f" % [n, wins, runs, float(left_sum) / maxf(wins, 1)])
 		print(summary[-1])

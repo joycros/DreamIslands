@@ -216,6 +216,19 @@ if __name__ == "__main__":
     os.makedirs("levels", exist_ok=True)
     for i, lv in enumerate(L, 1):
         lv = dict(lv)
+        # Engel hedefleri tahtadaki gerçek sayıya eşitlenir.
+        cnt = {"box": 0, "chain": 0, "shadow": 0}
+        for row in lv["board"]:
+            for ch in row:
+                if ch in "BCD": cnt["box"] += 1
+                elif ch == "z": cnt["chain"] += 1
+                elif ch in "sS": cnt["shadow"] += 1
+        lv["goals"] = dict(lv["goals"])
+        for k in cnt:
+            if k in lv["goals"]:
+                if lv["goals"][k] != cnt[k]:
+                    print(f"seviye {i}: {k} hedefi {lv['goals'][k]} -> {cnt[k]}")
+                lv["goals"][k] = cnt[k]
         if "fixed" in lv:
             lv = fill_fixed(lv, i)
         lv.pop("fixed", None)

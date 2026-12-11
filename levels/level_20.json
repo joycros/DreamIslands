@@ -11,7 +11,7 @@
  "goals": {
   "box": 12,
   "chain": 8,
-  "shadow": 16
+  "shadow": 12
  },
  "board": [
   "z......z",
