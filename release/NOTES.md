@@ -1,9 +1,9 @@
-İlk deneme sürümü (Android, 64-bit).
+Android, 64-bit. Önceki sürümün üstüne kurulur.
 
-- 8x8 tahta, 5 taş: yıldız, kristal, yaprak, ay, alev
-- Kaydırarak ya da iki taşa dokunarak yer değiştirme
-- Eşleşme, düşme ve zincirleme
-- 25 hamlede 20 yıldız ve 20 yaprak toplama hedefi
-- Boşta kalınca ipucu, hamle kalmazsa karıştırma
+- Güçlendiriciler: Roket (4'lü), Bomba (L/T şekli), Ateşböceği (2x2 kare), Fener (5'li) ve birbirleriyle birleşimleri
+- Engeller: sandık, gölge, zincir
+- Ana ekran, bölüm seçme, ilerleme kaydı
+- El işaretli öğretici
+- 20 bölüm, bölüm sonunda Fener Şöleni
 
-Kurulum: APK dosyasını telefona indirip açın. "Bilinmeyen kaynaklardan yüklemeye" izin vermeniz gerekebilir.
+Test sürümü: bütün bölümler açık. Grafikler geçici.

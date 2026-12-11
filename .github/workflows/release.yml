@@ -15,5 +15,9 @@ jobs:
         run: |
           TAG=$(cat release/TAG)
           TITLE=$(cat release/TITLE)
-          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
-          gh release create "$TAG" release/*.apk --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file release/NOTES.md --target main --latest
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/*.apk --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file release/NOTES.md --latest
+          else
+            gh release create "$TAG" release/*.apk --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file release/NOTES.md --target main --latest
+          fi
