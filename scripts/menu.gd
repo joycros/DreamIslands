@@ -86,16 +86,12 @@ func _style(bg: Color, border: Color, radius := 44, bw := 6) -> StyleBoxFlat:
 	return sb
 
 
-func _button(text: String, bg: Color, border: Color, size: Vector2, font: int) -> Button:
+func _button(text: String, bg: Color, _border: Color, size: Vector2, font: int) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = size
+	b.custom_minimum_size = Vector2(size.x, maxf(size.y, 124.0))
 	b.add_theme_font_size_override("font_size", font)
-	b.add_theme_color_override("font_outline_color", border)
-	b.add_theme_constant_override("outline_size", 10)
-	for st in ["normal", "hover", "pressed", "focus"]:
-		b.add_theme_stylebox_override(st, _style(bg.darkened(0.12) if st == "pressed" else bg, border))
-	b.add_theme_stylebox_override("disabled", _style(Color("3a3354"), Color("221c38")))
+	UiKit.style_button(b, UiKit.kind_for(bg))
 	return b
 
 
@@ -105,29 +101,48 @@ func _build_ui() -> void:
 	hud_root = Control.new()
 	hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(hud_root)
+	var sky := ColorRect.new()
+	sky.color = Color8(37, 18, 105)
+	sky.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_root.add_child(sky)
+	var bg_img := TextureRect.new()
+	bg_img.texture = load("res://assets/ui/arkaplan_ana.jpg")
+	bg_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg_img.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg_img.offset_top = 250
+	bg_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fade := TextureRect.new()
+	var grad := Gradient.new()
+	grad.set_color(0, Color8(37, 18, 105, 255))
+	grad.set_color(1, Color8(37, 18, 105, 0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.fill_from = Vector2(0.5, 0)
+	gt.fill_to = Vector2(0.5, 1)
+	fade.texture = gt
+	fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fade.stretch_mode = TextureRect.STRETCH_SCALE
+	fade.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	fade.offset_top = 240
+	fade.offset_bottom = 420
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_root.add_child(bg_img)
+	hud_root.add_child(fade)
 
 	var col := VBoxContainer.new()
 	col.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	col.offset_top = 260
+	col.offset_top = 70
 	col.offset_bottom = 900
 	col.add_theme_constant_override("separation", 10)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_root.add_child(col)
-	col.add_child(_label("Dream Islands", 150, Color("fff4c2"), 22))
-	col.add_child(_label("Lantern Quest", 86, GOLD, 16))
+	col.add_child(_label("Dream Islands", 140, Color("fff4c2"), 22))
+	col.add_child(_label("Lantern Quest", 76, GOLD, 16))
 	col.add_child(_label("Rüya Adaları: Fener Yolculuğu", 40, Color(1, 1, 1, 0.85), 8))
 
-	var hero := TextureRect.new()
-	hero.texture = load("res://assets/ui/portre.png")
-	hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	hero.set_anchors_preset(Control.PRESET_CENTER)
-	hero.offset_left = -190
-	hero.offset_right = 190
-	hero.offset_top = -40
-	hero.offset_bottom = 340
-	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud_root.add_child(hero)
 
 	var lv := Progress.next_level()
 	var row := HBoxContainer.new()
@@ -152,7 +167,7 @@ func _build_ui() -> void:
 	row.add_child(area)
 
 	var nav := ColorRect.new()
-	nav.color = Color("2a1a6e")
+	nav.color = Color(0.12, 0.06, 0.32, 0.92)
 	nav.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	nav.offset_top = -180
 	hud_root.add_child(nav)

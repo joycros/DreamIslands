@@ -114,6 +114,20 @@ func _ready() -> void:
 	for i in 80:
 		stars.append(Vector3(randf(), randf() * 0.9, randf_range(1.5, 4.0)))
 
+	var bg_layer := CanvasLayer.new()
+	bg_layer.layer = -1
+	add_child(bg_layer)
+	var bg_img := TextureRect.new()
+	bg_img.texture = load("res://assets/ui/arkaplan_ana.jpg")
+	bg_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg_img.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg_layer.add_child(bg_img)
+	var shade := ColorRect.new()
+	shade.color = Color(0.05, 0.02, 0.16, 0.55)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg_layer.add_child(shade)
+
 	board_clip = Control.new()
 	board_clip.clip_contents = true
 	board_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1737,10 +1751,6 @@ func _draw() -> void:
 	var vs := get_viewport_rect().size
 	var top := Color("3b2a8c")
 	var bottom := Color("120a33")
-	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(vs.x, 0), vs, Vector2(0, vs.y)]),
-		PackedColorArray([top, top, bottom, bottom]))
-	for s in stars:
-		draw_circle(Vector2(s.x * vs.x, s.y * vs.y), s.z, Color(1, 0.95, 0.8, 0.25 + s.z * 0.1))
 	if valid.is_empty():
 		return
 	var ci := get_canvas_item()
@@ -1748,7 +1758,7 @@ func _draw() -> void:
 	outer.bg_color = GOLD
 	outer.set_corner_radius_all(30)
 	var inner := StyleBoxFlat.new()
-	inner.bg_color = Color(0.09, 0.06, 0.26, 1)
+	inner.bg_color = Color(0.09, 0.06, 0.26, 0.94)
 	inner.set_corner_radius_all(24)
 	for pass_i in 2:
 		for x in COLS:
@@ -1807,17 +1817,12 @@ func make_panel_style(bg: Color, border: Color, radius := 40, border_w := 6) -> 
 	return sb
 
 
-func make_button(text: String, bg: Color, border: Color, size := Vector2(420, 130), font := 54) -> Button:
+func make_button(text: String, bg: Color, _border: Color, size := Vector2(420, 130), font := 54) -> Button:
 	var btn := Button.new()
 	btn.text = text
-	btn.custom_minimum_size = size
+	btn.custom_minimum_size = Vector2(size.x, maxf(size.y, 124.0))
 	btn.add_theme_font_size_override("font_size", font)
-	btn.add_theme_color_override("font_outline_color", border)
-	btn.add_theme_constant_override("outline_size", 10)
-	for st in ["normal", "hover", "pressed", "focus"]:
-		var bsb := make_panel_style(bg.darkened(0.12) if st == "pressed" else bg, border, 40, 6)
-		bsb.shadow_size = 0
-		btn.add_theme_stylebox_override(st, bsb)
+	UiKit.style_button(btn, UiKit.kind_for(bg))
 	return btn
 
 
@@ -1841,14 +1846,14 @@ func _build_hud() -> void:
 
 	# Sol: hedefler
 	var goal_panel := PanelContainer.new()
-	goal_panel.add_theme_stylebox_override("panel", make_panel_style(Color("fff3d6"), GOLD, 34, 7))
+	goal_panel.add_theme_stylebox_override("panel", UiKit.panel_style())
 	goal_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	goal_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var goal_box := VBoxContainer.new()
-	goal_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	goal_box.add_theme_constant_override("separation", 0)
+	goal_box.alignment = BoxContainer.ALIGNMENT_BEGIN
+	goal_box.add_theme_constant_override("separation", 10)
 	goal_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	goal_box.add_child(make_label("Hedef", 36, Color("7a4a10"), 0))
+	goal_box.add_child(make_label("Hedef", 38, Color.WHITE, 10))
 	goal_row = HBoxContainer.new()
 	goal_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	goal_row.add_theme_constant_override("separation", 10)
@@ -1862,21 +1867,27 @@ func _build_hud() -> void:
 	mid.alignment = BoxContainer.ALIGNMENT_CENTER
 	mid.add_theme_constant_override("separation", -26)
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var ring := PanelContainer.new()
-	var rsb := make_panel_style(Color("2b1a6e"), GOLD, 999, 8)
-	rsb.content_margin_left = 6
-	rsb.content_margin_right = 6
-	rsb.content_margin_top = 6
-	rsb.content_margin_bottom = 6
-	ring.add_theme_stylebox_override("panel", rsb)
+	var ring := Control.new()
+	ring.custom_minimum_size = Vector2(240, 240)
 	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var portrait := TextureRect.new()
 	portrait.texture = load("res://assets/ui/portre.png")
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.custom_minimum_size = Vector2(206, 206)
+	portrait.set_anchors_preset(Control.PRESET_FULL_RECT)
+	portrait.offset_left = 34
+	portrait.offset_top = 34
+	portrait.offset_right = -34
+	portrait.offset_bottom = -34
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ring.add_child(portrait)
+	var frame := TextureRect.new()
+	frame.texture = UiKit.PORTRAIT_FRAME
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.add_child(frame)
 	mid.add_child(ring)
 	var pill := PanelContainer.new()
 	var psb := make_panel_style(Color("5b3cc4"), GOLD, 30, 5)
@@ -1892,14 +1903,14 @@ func _build_hud() -> void:
 
 	# Sağ: hamle
 	var moves_panel := PanelContainer.new()
-	moves_panel.add_theme_stylebox_override("panel", make_panel_style(Color("fff3d6"), GOLD, 34, 7))
+	moves_panel.add_theme_stylebox_override("panel", UiKit.panel_style())
 	moves_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	moves_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mv := VBoxContainer.new()
-	mv.alignment = BoxContainer.ALIGNMENT_CENTER
-	mv.add_theme_constant_override("separation", -10)
+	mv.alignment = BoxContainer.ALIGNMENT_BEGIN
+	mv.add_theme_constant_override("separation", 0)
 	mv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mv.add_child(make_label("Hamle", 36, Color("7a4a10"), 0))
+	mv.add_child(make_label("Hamle", 38, Color.WHITE, 10))
 	moves_label = make_label("", 104, Color("3a2470"), 0)
 	mv.add_child(moves_label)
 	moves_panel.add_child(mv)
@@ -1912,11 +1923,11 @@ func _build_hud() -> void:
 	bottom_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_root.add_child(bottom_bar)
 
-	var menu_btn := make_button("Menü", Color("5b3cc4"), Color("23125e"), Vector2(220, 100), 40)
+	var menu_btn := make_button("Menü", Color("5b3cc4"), Color("23125e"), Vector2(260, 124), 42)
 	menu_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	menu_btn.offset_left = -260
-	menu_btn.offset_top = -150
-	menu_btn.offset_bottom = -50
+	menu_btn.offset_left = -300
+	menu_btn.offset_top = -166
+	menu_btn.offset_bottom = -42
 	menu_btn.offset_right = -40
 	menu_btn.pressed.connect(go_menu)
 	hud_root.add_child(menu_btn)
