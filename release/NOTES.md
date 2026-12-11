@@ -1,4 +1,5 @@
 Android, 64-bit. Önceki sürümün üstüne kurulur.
 
-- Kamera çentikli telefonlar için üstte, hareket çubuğu için altta güvenli boşluk
-- Öğretici kutusu açıkken Menü düğmesi gizlenir
+- Ana ekranda üst çubuk: profil, altın, can, yıldız, ayarlar
+- Alt menü: Mağaza, Sıralama, Ana Ekran, Takım, Etkinlik
+- Henüz hazır olmayanlara dokununca "Çok yakında!" yazar
