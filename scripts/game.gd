@@ -68,6 +68,7 @@ var stars: Array = []
 var fast_mode := false
 var test_mode := false
 var integrity_errors := 0
+var moves_at_win := 0
 
 # Öğretici
 var tut_steps: Array = []
@@ -1393,6 +1394,7 @@ func check_end() -> void:
 		return
 	if _all_goals_done():
 		game_over = true
+		moves_at_win = moves_left
 		await _bonus_round()
 		Progress.complete(level_num)
 		if not test_mode:
@@ -2146,7 +2148,7 @@ func _run_tests(args: PackedStringArray) -> void:
 				guard += 1
 			if _all_goals_done():
 				wins += 1
-				left_sum += moves_left
+				left_sum += moves_at_win
 			elif runs <= 3:
 				print("  kaybetti, kalan hedef: ", goals)
 			total_err += integrity_errors
