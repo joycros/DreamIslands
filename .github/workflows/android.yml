@@ -1,0 +1,94 @@
+name: Android APK
+
+# main'e her yüklemede APK derlenir ve imzalanır.
+# APK, Actions sayfasında indirilebilir; o sürümün GitHub Release'i varsa ona da eklenir.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.5"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Godot önbelleği
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-android
+
+      - name: Godot ve Android şablonlarını indir
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          T=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p ~/godot "$T"
+          cd ~/godot
+          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q Godot_*.zip && mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot && rm Godot_*.zip
+          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q ./*.tpz
+          mv templates/android_* templates/version.txt "$T"/
+          rm -rf templates ./*.tpz
+
+      - name: Godot editör ayarları
+        run: |
+          mkdir -p ~/.config/godot
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-${GODOT_VERSION}.tres
+
+      - name: İmza anahtarı
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
+
+      - name: Projeyi içe aktar
+        run: ~/godot/godot --headless --path . --import || true
+
+      - name: Otomatik oyun testi
+        run: ~/godot/godot --headless --path . -- --autotest
+
+      - name: APK derle ve imzala
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ runner.temp }}/release.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: dreamislands
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p build
+          ~/godot/godot --headless --path . --export-release "Android" build/DreamIslands.apk
+          test -f build/DreamIslands.apk
+          BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          "$ANDROID_HOME/build-tools/$BT/apksigner" verify --print-certs build/DreamIslands.apk | head -3
+
+      - name: Sürüm numarası
+        id: ver
+        run: echo "v=$(grep '^version/name=' export_presets.cfg | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DreamIslands-v${{ steps.ver.outputs.v }}
+          path: build/DreamIslands.apk
+
+      - name: Sürüm sayfasına ekle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.ver.outputs.v }}"
+          if gh release view "v$V" >/dev/null 2>&1; then
+            cp build/DreamIslands.apk "build/DreamIslands-v$V-github.apk"
+            gh release upload "v$V" "build/DreamIslands-v$V-github.apk" --clobber
+          else
+            echo "v$V sürümü henüz yok, APK sadece Actions sayfasında."
+          fi
