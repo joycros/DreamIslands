@@ -69,6 +69,7 @@ var fast_mode := false
 var test_mode := false
 var integrity_errors := 0
 var moves_at_win := 0
+var sim_input := false
 
 # Öğretici
 var tut_steps: Array = []
@@ -125,10 +126,12 @@ func _ready() -> void:
 	bg_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg_img.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg_layer.add_child(bg_img)
 	var shade := ColorRect.new()
 	shade.color = Color(0.05, 0.02, 0.16, 0.55)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg_layer.add_child(shade)
 
 	board_clip = Control.new()
@@ -671,7 +674,7 @@ func has_valid_swap() -> bool:
 # ================================================================ dokunma
 
 func _unhandled_input(event: InputEvent) -> void:
-	if test_mode:
+	if test_mode and not sim_input:
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
@@ -2137,10 +2140,57 @@ func _bot_turn() -> void:
 		await do_swap(a["a"], a["b"])
 
 
+## Ekrana gerçekten dokunup kaydırmayı taklit eder (arayüzün dokunuşu yutmadığını kontrol eder).
+func _sim_swap(a: Vector2i, b: Vector2i) -> bool:
+	var before := moves_left
+	sim_input = true
+	var xf := get_viewport().get_final_transform()
+	var p0 := xf * global_cell_pos(a)
+	var p1 := xf * global_cell_pos(b)
+	var t := InputEventScreenTouch.new()
+	t.index = 0
+	t.position = p0
+	t.pressed = true
+	Input.parse_input_event(t)
+	await get_tree().process_frame
+	for i in range(1, 6):
+		var d := InputEventScreenDrag.new()
+		d.index = 0
+		d.position = p0.lerp(p1, i / 5.0)
+		d.relative = (p1 - p0) / 5.0
+		Input.parse_input_event(d)
+		await get_tree().process_frame
+	var r := InputEventScreenTouch.new()
+	r.index = 0
+	r.position = p1
+	r.pressed = false
+	Input.parse_input_event(r)
+	for i in 600:
+		await get_tree().process_frame
+		if moves_left != before and not busy:
+			break
+	sim_input = false
+	return moves_left != before
+
+
 func _play_tutorial_steps() -> int:
 	var errs := 0
+	var first_swap := true
 	for st in level.get("tutorial", []):
-		if st.get("swap") != null:
+		if st.get("swap") != null and first_swap:
+			first_swap = false
+			var a := Vector2i(st["swap"][0][0], st["swap"][0][1])
+			var b := Vector2i(st["swap"][1][0], st["swap"][1][1])
+			tut_steps = level.get("tutorial", [])
+			tut_index = tut_steps.find(st) - 1
+			next_tutorial_step()
+			if not await _sim_swap(a, b):
+				print("HATA: dokunarak kaydırma çalışmadı, seviye %d" % level_num)
+				errs += 1
+			tut_steps = []
+			tut_waiting = false
+			_hide_tutorial()
+		elif st.get("swap") != null:
 			var a := Vector2i(st["swap"][0][0], st["swap"][0][1])
 			var b := Vector2i(st["swap"][1][0], st["swap"][1][1])
 			if not is_movable(a) or not is_movable(b):
