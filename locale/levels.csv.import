@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://boe6wafcramwx"
+
+[deps]
+
+files=["res://locale/levels.tr.translation", "res://locale/levels.en.translation"]
+
+source_file="res://locale/levels.csv"
+dest_files=["res://locale/levels.tr.translation", "res://locale/levels.en.translation"]
+
+[params]
+
+compress=true
+delimiter=0

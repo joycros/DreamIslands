@@ -3,9 +3,9 @@ extends Node2D
 ## Taşlar, güçlendiriciler (Roket, Bomba, Ateşböceği, Fener), birleşimler,
 ## engeller (sandık, gölge, zincir), eğik düşme, öğretici ve otomatik test.
 
-const COLS := 8
-const ROWS := 8
-const CELL := 126.0
+const MAX_CELL := 126.0
+const FRAME_GAP := 9.0
+const FRAME_K := 0.42
 const TILE_FILL := 0.88
 const SWAP_TIME := 0.14
 const CLEAR_TIME := 0.16
@@ -54,7 +54,12 @@ var spawner_y: Array = []
 var activation_queue: Array = []
 
 var board_origin := Vector2.ZERO
+var COLS := 8
+var ROWS := 8
+var CELL := 126.0
 var board_size := Vector2(COLS * CELL, ROWS * CELL)
+var tex_frame: Texture2D
+var tex_joint: Texture2D
 var busy := false
 var game_over := false
 var press_cell := INVALID
@@ -114,6 +119,8 @@ func _ready() -> void:
 	tex_chain = load("res://assets/obstacles/zincir.png")
 	tex_shadow = load("res://assets/obstacles/golge.png")
 	tex_touch = load("res://assets/ui/dokunma.png")
+	tex_frame = load("res://assets/board/cerceve_kaynak.png")
+	tex_joint = load("res://assets/board/eklem.png")
 	tex_check = load("res://assets/ui/tamam.png")
 	for i in 80:
 		stars.append(Vector3(randf(), randf() * 0.9, randf_range(1.5, 4.0)))
@@ -122,14 +129,14 @@ func _ready() -> void:
 	bg_layer.layer = -1
 	add_child(bg_layer)
 	var bg_img := TextureRect.new()
-	bg_img.texture = load("res://assets/ui/arkaplan_ana.jpg")
+	bg_img.texture = load("res://assets/ui/arkaplan_oyun.jpg")
 	bg_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg_img.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg_layer.add_child(bg_img)
 	var shade := ColorRect.new()
-	shade.color = Color(0.05, 0.02, 0.16, 0.55)
+	shade.color = Color(0.05, 0.02, 0.16, 0.22)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg_layer.add_child(shade)
@@ -153,8 +160,10 @@ func _ready() -> void:
 		add_child(r)
 		dim_rects.append(r)
 	hand = Sprite2D.new()
-	hand.texture = tex_touch
-	hand.scale = Vector2(0.75, 0.75)
+	hand.texture = load("res://assets/ui/el.png")
+	# Parmak ucu düğümün tam konumunda olsun.
+	hand.offset = Vector2(95 - 26.5, 128 - 2)
+	hand.scale = Vector2(0.8, 0.8)
 	hand.visible = false
 	hand.z_index = 10
 	add_child(hand)
@@ -189,7 +198,7 @@ func _notification(what: int) -> void:
 
 
 func go_menu() -> void:
-	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+	UiKit.go_scene(self, "res://scenes/menu.tscn")
 
 
 # ================================================================ bölüm yükleme
@@ -239,6 +248,14 @@ func start_level(n: int, with_tutorial := true) -> void:
 		goals[k] = int(level["goals"][k])
 		goal_order.append(k)
 
+	var brd: Array = level.get("board", [])
+	ROWS = maxi(brd.size(), 1) if not brd.is_empty() else 8
+	COLS = 8
+	if not brd.is_empty():
+		COLS = 0
+		for row_s in brd:
+			COLS = maxi(COLS, String(row_s).length())
+	_compute_cell()
 	valid = _grid(true)
 	color = _grid(-1)
 	special = _grid(Sp.NONE)
@@ -272,14 +289,15 @@ func start_level(n: int, with_tutorial := true) -> void:
 			if y < fixed.size() and x < fixed[y].length() and fixed[y][x] in "01234":
 				color[x][y] = int(fixed[y][x])
 
+	# Her sütunda, üstü boş (tahta dışı) olan her geçerli kare yeni taş üretir.
+	# Böylece ayrık parçalı tahtaların alt parçaları da beslenir.
 	spawner_y = []
 	for x in COLS:
-		var top := -1
+		var tops := []
 		for y in ROWS:
-			if valid[x][y]:
-				top = y
-				break
-		spawner_y.append(top)
+			if valid[x][y] and (y == 0 or not valid[x][y - 1]):
+				tops.append(y)
+		spawner_y.append(tops)
 
 	_fill_random()
 	_build_board_nodes()
@@ -297,7 +315,7 @@ func start_level(n: int, with_tutorial := true) -> void:
 	if not tut_steps.is_empty() and not test_mode:
 		next_tutorial_step()
 	elif not test_mode and level.has("intro"):
-		show_toast(level["intro"], 1.6)
+		show_toast(tr(level["intro"]), 1.6)
 
 
 func _fill_random() -> void:
@@ -851,7 +869,7 @@ func settle(preferred: Array) -> void:
 		await clear_groups(groups, preferred, combo)
 		preferred = []
 	if combo >= 3 and not test_mode:
-		show_toast(["Harika!", "Süper!", "Muhteşem!"][mini(combo - 3, 2)])
+		show_toast(tr(["COMBO_1", "COMBO_2", "COMBO_3"][mini(combo - 3, 2)]))
 	if not _all_goals_done() and best_actions(1).is_empty():
 		await shuffle_board()
 
@@ -1246,7 +1264,7 @@ func _combo(a: Vector2i, b: Vector2i) -> void:
 	kinds.sort()
 	var k: String = kinds[0] + "+" + kinds[1]
 	if not test_mode:
-		show_toast("Süper birleşim!", 0.8)
+		show_toast(tr("SUPER_COMBO"), 0.8)
 	match k:
 		"rocket+rocket":
 			activation_queue.append({"cell": b, "sp": Sp.NONE, "kind": "cross"})
@@ -1274,7 +1292,7 @@ func _combo(a: Vector2i, b: Vector2i) -> void:
 func _column_fed(c: Vector2i) -> bool:
 	var y := c.y
 	while true:
-		if y == spawner_y[c.x]:
+		if y in spawner_y[c.x]:
 			return true
 		var up := Vector2i(c.x, y - 1)
 		if not is_cell(up) or box[up.x][up.y] > 0 or (has_piece(up) and chain[up.x][up.y]):
@@ -1311,15 +1329,20 @@ func apply_gravity() -> void:
 						moves.append(c)
 						break
 		for x in COLS:
-			var sy: int = spawner_y[x]
-			if sy < 0:
-				continue
-			var s := Vector2i(x, sy)
-			if is_empty_slot(s):
-				color[x][sy] = palette.pick_random()
-				special[x][sy] = Sp.NONE
-				piece_node[x][sy] = _make_piece_node(s, cell_pos(s) - Vector2(0, CELL))
-				moves.append(s)
+			for sy in spawner_y[x]:
+				var s := Vector2i(x, sy)
+				if is_empty_slot(s) and not moved.has(s):
+					color[x][sy] = palette.pick_random()
+					special[x][sy] = Sp.NONE
+					if sy == 0:
+						piece_node[x][sy] = _make_piece_node(s, cell_pos(s) - Vector2(0, CELL))
+					else:
+						# Boşluğun altındaki kare: taş kayarak değil, yerinde belirerek gelir.
+						var pn := _make_piece_node(s, cell_pos(s))
+						pn.scale = Vector2.ZERO
+						pn.create_tween().tween_property(pn, "scale", base_scale(), 0.12 if not fast_mode else 0.01)
+						piece_node[x][sy] = pn
+					moves.append(s)
 		if moves.is_empty():
 			break
 		var tick := 0.016 if fast_mode else FALL_TICK
@@ -1353,7 +1376,7 @@ func _move_piece(from: Vector2i, to: Vector2i) -> void:
 
 func shuffle_board() -> void:
 	if not test_mode:
-		show_toast("Karıştırılıyor", 0.9)
+		show_toast(tr("SHUFFLING"), 0.9)
 	var cells := []
 	var cols := []
 	for x in COLS:
@@ -1444,7 +1467,7 @@ func _bonus_round() -> void:
 	if moves_left <= 0:
 		return
 	if not test_mode:
-		show_toast("Fener Şöleni!", 1.0)
+		show_toast(tr("BONUS"), 1.0)
 		await _wait(0.6)
 	busy = true
 	var n := mini(moves_left, BONUS_MAX)
@@ -1544,10 +1567,10 @@ func next_tutorial_step() -> void:
 	tut_waiting = true
 	bubble.visible = true
 	menu_btn.visible = false
-	var txt: String = st.get("text", "")
+	var txt: String = tr(st.get("text", ""))
 	if st.get("swap") == null and st.get("tap") == null:
 		txt += "\n[dokun]"
-	bubble_label.text = txt.replace("\n[dokun]", "\n(devam etmek için dokun)")
+	bubble_label.text = txt.replace("\n[dokun]", "\n" + tr("TAP_TO_CONTINUE"))
 	var cells := []
 	if st.get("swap") != null:
 		for p in st["swap"]:
@@ -1744,6 +1767,17 @@ func _pop(icon: Control) -> void:
 
 # ================================================================ çizim ve yerleşim
 
+## Tahta ekrana sığacak şekilde kare boyutunu seçer.
+func _compute_cell() -> void:
+	var vs := get_viewport_rect().size
+	var avail_w := vs.x - 64.0
+	var avail_h := vs.y - (inset_top + 300.0) - (inset_bottom + 176.0) - 40.0
+	CELL = floorf(minf(MAX_CELL, minf(avail_w / COLS, avail_h / ROWS)))
+	board_size = Vector2(COLS * CELL, ROWS * CELL)
+	if board_clip:
+		board_clip.size = board_size
+
+
 func _layout() -> void:
 	var vs := get_viewport_rect().size
 	var top_h := inset_top + 300.0
@@ -1759,42 +1793,140 @@ func _layout() -> void:
 
 
 func _draw() -> void:
-	var vs := get_viewport_rect().size
-	var top := Color("3b2a8c")
-	var bottom := Color("120a33")
 	if valid.is_empty():
 		return
 	var ci := get_canvas_item()
-	var outer := StyleBoxFlat.new()
-	outer.bg_color = GOLD
-	outer.set_corner_radius_all(30)
-	var inner := StyleBoxFlat.new()
-	inner.bg_color = Color(0.09, 0.06, 0.26, 0.94)
-	inner.set_corner_radius_all(24)
-	for pass_i in 2:
-		for x in COLS:
-			for y in ROWS:
-				if not valid[x][y]:
-					continue
-				var r := Rect2(board_origin + Vector2(x * CELL, y * CELL), Vector2(CELL, CELL))
-				if pass_i == 0:
-					outer.draw(ci, r.grow(16))
-				else:
-					inner.draw(ci, r.grow(9))
+	var gap := FRAME_GAP
+	# Tahta zemini: şeklin birleşimi, koyu ve opak.
+	var base := StyleBoxFlat.new()
+	base.bg_color = Color("130b2e")
+	base.set_corner_radius_all(int(gap) + 6)
+	for x in COLS:
+		for y in ROWS:
+			if valid[x][y]:
+				base.draw(ci, Rect2(board_origin + Vector2(x * CELL, y * CELL), Vector2(CELL, CELL)).grow(gap))
+	# Kareler: iki tonlu yumuşak dama, kenarlara doğru hafif gölge.
 	var cell_box := StyleBoxFlat.new()
-	cell_box.set_corner_radius_all(16)
+	cell_box.set_corner_radius_all(int(CELL * 0.12))
+	var center := Vector2(COLS, ROWS) * 0.5
+	var max_d := center.length()
 	for x in COLS:
 		for y in ROWS:
 			if not valid[x][y]:
 				continue
-			var r := Rect2(board_origin + Vector2(x * CELL + 3, y * CELL + 3), Vector2(CELL - 6, CELL - 6))
+			var r := Rect2(board_origin + Vector2(x * CELL + 2, y * CELL + 2), Vector2(CELL - 4, CELL - 4))
+			var d := (Vector2(x + 0.5, y + 0.5) - center).length() / max_d
+			var light := 1.0 - 0.22 * d * d
+			var col := Color("2b1d60") if (x + y) % 2 == 0 else Color("24184f")
 			match shadow[x][y]:
-				2: cell_box.bg_color = Color("140a30")
-				1: cell_box.bg_color = Color("281a55")
-				_: cell_box.bg_color = Color(0.42, 0.36, 0.75, 0.30 if (x + y) % 2 == 0 else 0.20)
+				2: col = Color("0d0620")
+				1: col = Color("170c36")
+			cell_box.bg_color = Color(col.r * light, col.g * light, col.b * light)
 			cell_box.draw(ci, r)
 			if shadow[x][y] > 0:
-				draw_circle(r.get_center(), CELL * 0.08, Color(0.6, 0.5, 1.0, 0.18))
+				# Dumanlı gölge: birkaç yumuşak leke
+				for i in 3:
+					var o := Vector2(sin(x * 3.1 + i * 2.0), cos(y * 2.3 + i * 1.7)) * CELL * 0.18
+					draw_circle(r.get_center() + o, CELL * (0.16 + 0.05 * i), Color(0.45, 0.3, 0.8, 0.10 * shadow[x][y]))
+	_draw_frame(gap)
+
+
+func _cell_on(c: Vector2i) -> bool:
+	return in_bounds(c) and valid[c.x][c.y]
+
+
+## Altın çerçeve: şeklin kenarını takip eden şeritler, dış köşelerde süslü köşe, iç köşelerde yuvarlak eklem.
+func _draw_frame(gap: float) -> void:
+	var k := FRAME_K * CELL / MAX_CELL
+	var fw := float(tex_frame.get_width())
+	var fh := float(tex_frame.get_height())
+	var src_top := Rect2(300, 0, 300, 72)
+	var src_bottom := Rect2(300, fh - 72, 300, 72)
+	var src_left := Rect2(0, 300, 72, 300)
+	var src_right := Rect2(fw - 72, 300, 72, 300)
+	var corners := {}
+	var joints := {}
+	var dirs := {
+		"up": [Vector2i(0, -1), Vector2i(1, 0)],
+		"down": [Vector2i(0, 1), Vector2i(1, 0)],
+		"left": [Vector2i(-1, 0), Vector2i(0, 1)],
+		"right": [Vector2i(1, 0), Vector2i(0, 1)],
+	}
+	for x in COLS:
+		for y in ROWS:
+			var c := Vector2i(x, y)
+			if not valid[x][y]:
+				continue
+			var r := Rect2(board_origin + Vector2(x * CELL, y * CELL), Vector2(CELL, CELL))
+			for key in dirs.keys():
+				var dir: Vector2i = dirs[key][0]
+				var perp: Vector2i = dirs[key][1]
+				if _cell_on(c + dir):
+					continue
+				var ext := [0.0, 0.0]
+				for si in 2:
+					var side: Vector2i = perp * (-1 if si == 0 else 1)
+					var nb: Vector2i = c + side
+					if _cell_on(nb) and not _cell_on(nb + dir):
+						ext[si] = 0.0
+					elif not _cell_on(nb):
+						ext[si] = gap
+						var vx := r.position.x - gap if (side.x < 0 or (perp.y != 0 and dir.x < 0)) else r.end.x + gap
+						var vy := r.position.y - gap if (side.y < 0 or (perp.x != 0 and dir.y < 0)) else r.end.y + gap
+						if perp.x != 0:
+							vx = r.position.x - gap if side.x < 0 else r.end.x + gap
+							vy = r.position.y - gap if dir.y < 0 else r.end.y + gap
+						else:
+							vx = r.position.x - gap if dir.x < 0 else r.end.x + gap
+							vy = r.position.y - gap if side.y < 0 else r.end.y + gap
+						var corner_key := ("t" if vy < r.get_center().y else "b") + ("l" if vx < r.get_center().x else "r")
+						corners[Vector2(vx, vy)] = corner_key
+					else:
+						ext[si] = -gap
+						var jx: float
+						var jy: float
+						if perp.x != 0:
+							jx = r.position.x + gap if side.x < 0 else r.end.x - gap
+							jy = r.position.y - gap if dir.y < 0 else r.end.y + gap
+						else:
+							jx = r.position.x - gap if dir.x < 0 else r.end.x + gap
+							jy = r.position.y + gap if side.y < 0 else r.end.y - gap
+						joints[Vector2(jx, jy)] = true
+				match key:
+					"up":
+						var ly := r.position.y - gap
+						draw_texture_rect_region(tex_frame, Rect2(r.position.x - ext[0], ly - 35.5 * k, CELL + ext[0] + ext[1], 72 * k), src_top)
+					"down":
+						var ly := r.end.y + gap
+						draw_texture_rect_region(tex_frame, Rect2(r.position.x - ext[0], ly - 33.0 * k, CELL + ext[0] + ext[1], 72 * k), src_bottom)
+					"left":
+						var lx := r.position.x - gap
+						draw_texture_rect_region(tex_frame, Rect2(lx - 33.5 * k, r.position.y - ext[0], 72 * k, CELL + ext[0] + ext[1]), src_left)
+					"right":
+						var lx := r.end.x + gap
+						draw_texture_rect_region(tex_frame, Rect2(lx - 36.5 * k, r.position.y - ext[0], 72 * k, CELL + ext[0] + ext[1]), src_right)
+	var cs := 140.0
+	for p in corners.keys():
+		var kind: String = corners[p]
+		var src: Rect2
+		var anchor: Vector2
+		match kind:
+			"tl":
+				src = Rect2(0, 0, cs, cs)
+				anchor = Vector2(33.5, 35.5)
+			"tr":
+				src = Rect2(fw - cs, 0, cs, cs)
+				anchor = Vector2(cs - (fw - (fw - 36.5)), 35.5)
+			"bl":
+				src = Rect2(0, fh - cs, cs, cs)
+				anchor = Vector2(33.5, cs - 33.0)
+			_:
+				src = Rect2(fw - cs, fh - cs, cs, cs)
+				anchor = Vector2(cs - 36.5, cs - 33.0)
+		draw_texture_rect_region(tex_frame, Rect2(p - anchor * k, Vector2(cs, cs) * k), src)
+	var js := 46.0 * k / FRAME_K * 0.5
+	for p in joints.keys():
+		draw_texture_rect(tex_joint, Rect2(p - Vector2(js, js) * 0.5, Vector2(js, js)), false)
 
 
 # ================================================================ arayüz
@@ -1834,6 +1966,7 @@ func make_button(text: String, bg: Color, _border: Color, size := Vector2(420, 1
 	btn.custom_minimum_size = Vector2(size.x, maxf(size.y, 124.0))
 	btn.add_theme_font_size_override("font_size", font)
 	UiKit.style_button(btn, UiKit.kind_for(bg))
+	UiKit.tactile(btn)
 	return btn
 
 
@@ -1864,7 +1997,7 @@ func _build_hud() -> void:
 	goal_box.alignment = BoxContainer.ALIGNMENT_BEGIN
 	goal_box.add_theme_constant_override("separation", 10)
 	goal_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	goal_box.add_child(make_label("Hedef", 38, Color.WHITE, 10))
+	goal_box.add_child(make_label(tr("GOAL"), 38, Color.WHITE, 10))
 	goal_row = HBoxContainer.new()
 	goal_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	goal_row.add_theme_constant_override("separation", 10)
@@ -1907,7 +2040,7 @@ func _build_hud() -> void:
 	psb.content_margin_bottom = 2
 	pill.add_theme_stylebox_override("panel", psb)
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	level_label = make_label("Seviye 1", 34, Color.WHITE, 8)
+	level_label = make_label(tr("LEVEL_N") % 1, 34, Color.WHITE, 8)
 	pill.add_child(level_label)
 	mid.add_child(_centered(pill))
 	top.add_child(mid)
@@ -1921,7 +2054,7 @@ func _build_hud() -> void:
 	mv.alignment = BoxContainer.ALIGNMENT_BEGIN
 	mv.add_theme_constant_override("separation", 0)
 	mv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mv.add_child(make_label("Hamle", 38, Color.WHITE, 10))
+	mv.add_child(make_label(tr("MOVES"), 38, Color.WHITE, 10))
 	moves_label = make_label("", 104, Color("3a2470"), 0)
 	mv.add_child(moves_label)
 	moves_panel.add_child(mv)
@@ -1934,7 +2067,7 @@ func _build_hud() -> void:
 	bottom_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_root.add_child(bottom_bar)
 
-	menu_btn = make_button("Menü", Color("5b3cc4"), Color("23125e"), Vector2(260, 124), 42)
+	menu_btn = make_button(tr("BTN_MENU"), Color("5b3cc4"), Color("23125e"), Vector2(260, 124), 42)
 	menu_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	menu_btn.offset_left = -300
 	menu_btn.offset_top = -(144 + inset_bottom)
@@ -2014,7 +2147,7 @@ func _build_goal_hud() -> void:
 func update_hud() -> void:
 	moves_label.text = str(maxi(moves_left, 0))
 	moves_label.add_theme_color_override("font_color", Color("e0362c") if moves_left <= 5 else Color("3a2470"))
-	level_label.text = "Seviye %d" % level_num
+	level_label.text = tr("LEVEL_N") % level_num
 	for k in goal_labels.keys():
 		var left: int = goals.get(k, 0)
 		var lbl: Label = goal_labels[k]
@@ -2046,11 +2179,11 @@ func show_end(won: bool) -> void:
 	box_.add_theme_constant_override("separation", 26)
 	panel.add_child(box_)
 	if won:
-		box_.add_child(make_label("Seviye %d" % level_num, 56, GOLD, 10))
-		box_.add_child(make_label("Tamamlandı!", 96, Color("fff1a8"), 16))
-		box_.add_child(make_label("Adada bir fener daha yandı.", 42, Color.WHITE, 8))
+		box_.add_child(make_label(tr("LEVEL_N") % level_num, 56, GOLD, 10))
+		box_.add_child(make_label(tr("WIN_TITLE"), 96, Color("fff1a8"), 16))
+		box_.add_child(make_label(tr("WIN_TEXT"), 42, Color.WHITE, 8))
 		var last := level_num >= Progress.LEVEL_COUNT
-		var next_btn := make_button("Yakında" if last else "Devam", Color("4cc93a"), Color("1d5410"), Vector2(520, 140), 58)
+		var next_btn := make_button(tr("BTN_SOON") if last else tr("BTN_CONTINUE"), Color("4cc93a"), Color("1d5410"), Vector2(520, 140), 58)
 		next_btn.pressed.connect(func():
 			if last:
 				go_menu()
@@ -2059,16 +2192,16 @@ func show_end(won: bool) -> void:
 				start_level(level_num + 1))
 		box_.add_child(_centered(next_btn))
 	else:
-		box_.add_child(make_label("Hamleler bitti", 96, Color.WHITE, 16))
+		box_.add_child(make_label(tr("LOSE_TITLE"), 96, Color.WHITE, 16))
 		var parts := []
 		for k in goal_order:
 			if goals[k] > 0:
 				parts.append(str(goals[k]))
-		box_.add_child(make_label("Az kaldı! Bir kez daha dene.", 42, Color.WHITE, 8))
-		var retry := make_button("Tekrar Dene", Color("4cc93a"), Color("1d5410"), Vector2(520, 140), 58)
+		box_.add_child(make_label(tr("LOSE_TEXT"), 42, Color.WHITE, 8))
+		var retry := make_button(tr("BTN_RETRY"), Color("4cc93a"), Color("1d5410"), Vector2(520, 140), 58)
 		retry.pressed.connect(func(): start_level(level_num, false))
 		box_.add_child(_centered(retry))
-	var menu_b := make_button("Menü", Color("5b3cc4"), Color("23125e"), Vector2(520, 120), 48)
+	var menu_b := make_button(tr("BTN_MENU"), Color("5b3cc4"), Color("23125e"), Vector2(520, 120), 48)
 	menu_b.pressed.connect(go_menu)
 	box_.add_child(_centered(menu_b))
 	panel.modulate.a = 0.0
@@ -2263,7 +2396,7 @@ func _run_tests(args: PackedStringArray) -> void:
 			if _all_goals_done():
 				wins += 1
 				left_sum += moves_at_win
-			elif runs <= 3:
+			elif runs <= 3 or only > 0:
 				print("  kaybetti, kalan hedef: ", goals)
 			total_err += integrity_errors
 		summary.append("seviye %2d: kazanma %d/%d  ort. kalan hamle %.1f" % [n, wins, runs, float(left_sum) / maxf(wins, 1)])

@@ -23,7 +23,7 @@
  ],
  "tutorial": [
   {
-   "text": "Taşları L ya da T şeklinde eşleştir: Bomba oluşur!",
+   "text": "TUT_04_1",
    "swap": [
     [
      4,
@@ -37,7 +37,7 @@
    "expect": "bomb"
   },
   {
-   "text": "Bombaya dokun: çevresindeki her şeyi patlatır!",
+   "text": "TUT_04_2",
    "tap": [
     4,
     7

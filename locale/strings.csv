@@ -1,0 +1,40 @@
+keys,tr,en
+GOAL,Hedef,Goal
+MOVES,Hamle,Moves
+LEVEL_N,Seviye %d,Level %d
+LEVEL_BTN,Bölüm %d,Level %d
+AREA_BTN,Ada %d,Island %d
+COMBO_1,Harika!,Great!
+COMBO_2,Süper!,Super!
+COMBO_3,Muhteşem!,Amazing!
+SUPER_COMBO,Süper birleşim!,Super combo!
+SHUFFLING,Karıştırılıyor,Shuffling
+BONUS,Fener Şöleni!,Lantern Festival!
+TAP_TO_CONTINUE,(devam etmek için dokun),(tap to continue)
+WIN_TITLE,Tamamlandı!,Complete!
+WIN_TEXT,Adada bir fener daha yandı.,Another lantern lights up the island.
+LOSE_TITLE,Hamleler bitti,Out of moves
+LOSE_TEXT,Az kaldı! Bir kez daha dene.,So close! Try again.
+BTN_CONTINUE,Devam,Continue
+BTN_SOON,Yakında,Coming soon
+BTN_RETRY,Tekrar Dene,Try Again
+BTN_MENU,Menü,Menu
+BTN_CLOSE,Kapat,Close
+SOON,Çok yakında!,Coming soon!
+LOADING,Yükleniyor...,Loading...
+LEVELS,Bölümler,Levels
+ISLAND_1,1. Ada: Fener Koyu,Island 1: Lantern Cove
+FULL,Dolu,Full
+NAV_SHOP,Mağaza,Shop
+NAV_RANK,Sıralama,Ranking
+NAV_HOME,Ana Ekran,Home
+NAV_TEAM,Takım,Team
+NAV_EVENTS,Etkinlik,Events
+SETTINGS,Ayarlar,Settings
+SET_MUSIC,Müzik,Music
+SET_SOUND,Ses,Sound
+SET_VIBRATION,Titreşim,Vibration
+SET_LANGUAGE,Dil,Language
+SET_PRIVACY,Gizlilik Politikası,Privacy Policy
+SET_VERSION,Sürüm %s,Version %s
+LANG_NAME,Türkçe,English

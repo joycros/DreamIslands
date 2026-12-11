@@ -1,6 +1,6 @@
 {
  "name": "Ada muhafızı",
- "moves": 22,
+ "moves": 28,
  "colors": [
   "yildiz",
   "kristal",
@@ -9,18 +9,20 @@
   "alev"
  ],
  "goals": {
-  "box": 12,
-  "chain": 8,
-  "shadow": 12
+  "box": 10,
+  "chain": 6,
+  "shadow": 15
  },
  "board": [
-  "z......z",
-  ".D.DD.D.",
-  ".zCssCz.",
-  "..ssss..",
-  "..ssss..",
-  ".zCssCz.",
-  ".B.BB.B.",
-  "z......z"
+  "....x....",
+  ".D..x..D.",
+  ".zCsxsCz.",
+  "..ssxss..",
+  "..ssxss..",
+  "xxx...xxx",
+  ".zC...Cz.",
+  "..sssss..",
+  ".B.B.B.B.",
+  "z.......z"
  ]
 }

@@ -90,3 +90,85 @@ static func bottom_inset(vp: Viewport, minimum := 24.0) -> float:
 	var sa := DisplayServer.get_display_safe_area()
 	var bottom_gap := float(win.y - sa.end.y) if sa.size.y > 0 else 0.0
 	return maxf(bottom_gap * scale, minimum)
+
+
+# ---------------------------------------------------------------- dokunsal his
+
+## Düğmeye basınca çöker ve titrer; parmak kalkınca yaylanarak geri döner.
+## İşlev Button'ın kendi "pressed" sinyalinde, parmak düğmenin üstünde kalkınca çalışır.
+static func tactile(b: Button) -> void:
+	b.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
+	b.resized.connect(func(): b.pivot_offset = b.size * 0.5)
+	b.button_down.connect(func(): press_down(b))
+	b.button_up.connect(func(): press_up(b))
+
+
+## Herhangi bir alanı (Control) dokunsal düğme yapar. on_tap, parmak alanın içinde kalkınca çağrılır.
+static func tactile_area(c: Control, on_tap: Callable) -> void:
+	c.mouse_filter = Control.MOUSE_FILTER_STOP
+	c.resized.connect(func(): c.pivot_offset = c.size * 0.5)
+	c.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				c.set_meta("down", true)
+				press_down(c)
+			elif c.get_meta("down", false):
+				c.set_meta("down", false)
+				press_up(c)
+				if Rect2(Vector2.ZERO, c.size).has_point(e.position):
+					on_tap.call())
+
+
+static func press_down(c: Control) -> void:
+	Settings.vibrate(15)
+	var tw := c.create_tween().set_parallel()
+	tw.tween_property(c, "scale", Vector2(0.92, 0.9), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(c, "modulate", Color(0.86, 0.86, 0.9), 0.07)
+
+
+static func press_up(c: Control) -> void:
+	var tw := c.create_tween()
+	tw.tween_property(c, "scale", Vector2(1.06, 1.06), 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(c, "modulate", Color.WHITE, 0.09)
+	tw.tween_property(c, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Pencere açılışı: arka plan yumuşakça kararır, pencere küçükten zıplayarak büyür.
+static func popup_in(dim: CanvasItem, panel: Control) -> void:
+	dim.modulate.a = 0.0
+	panel.modulate.a = 0.0
+	panel.scale = Vector2(0.6, 0.6)
+	panel.resized.connect(func(): panel.pivot_offset = panel.size * 0.5)
+	panel.pivot_offset = panel.size * 0.5
+	var tw := panel.create_tween().set_parallel()
+	tw.tween_property(dim, "modulate:a", 1.0, 0.2)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.15)
+	tw.tween_property(panel, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Pencere kapanışı: küçülerek kaybolur, sonra root silinir.
+static func popup_out(root: Node, dim: CanvasItem, panel: Control) -> void:
+	panel.pivot_offset = panel.size * 0.5
+	var tw := panel.create_tween().set_parallel()
+	tw.tween_property(dim, "modulate:a", 0.0, 0.18)
+	tw.tween_property(panel, "scale", Vector2(0.7, 0.7), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_property(panel, "modulate:a", 0.0, 0.18)
+	tw.chain().tween_callback(root.queue_free)
+
+
+## Sahneye yumuşak geçiş (ekran kararır, yeni sahne açılır).
+static func go_scene(from: Node, path: String) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	from.get_tree().root.add_child(layer)
+	var cover := ColorRect.new()
+	cover.color = Color(0.05, 0.02, 0.15, 0.0)
+	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cover.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(cover)
+	var tw := cover.create_tween()
+	tw.tween_property(cover, "color:a", 1.0, 0.2)
+	tw.tween_callback(func(): from.get_tree().change_scene_to_file(path))
+	tw.tween_interval(0.05)
+	tw.tween_property(cover, "color:a", 0.0, 0.25)
+	tw.tween_callback(layer.queue_free)

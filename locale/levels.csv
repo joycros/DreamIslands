@@ -1,0 +1,18 @@
+keys,tr,en
+TUT_01_1,Bir taşı yanındaki taşla yer değiştir ve aynı renkten 3 taşı yan yana getir!,Swap a gem with its neighbor to line up 3 of the same color!
+TUT_01_2,Harika! 20 hamlede 30 yaprak topla. Kalan hamlelerin sağ üstte yazıyor.,Great! Collect 30 leaves in 20 moves. Your remaining moves are shown at the top right.
+TUT_02_1,4 taşı yan yana getir: bir Roket oluşur!,Line up 4 gems: a Rocket appears!
+TUT_02_2,Rokete dokun: bütün sırayı temizler!,Tap the rocket: it clears the whole row!
+TUT_02_3,Güçlendiricileri bir taşla yer değiştirerek de patlatabilirsin.,You can also fire power-ups by swapping them with a gem.
+INTRO_03,İki hedef var!,Two goals!
+TUT_04_1,Taşları L ya da T şeklinde eşleştir: Bomba oluşur!,Match gems in an L or T shape: a Bomb appears!
+TUT_04_2,Bombaya dokun: çevresindeki her şeyi patlatır!,Tap the bomb: it blasts everything around it!
+TUT_05_1,Sandıkların yanında eşleşme yap ya da güçlendiriciyle vur. Hepsini kır!,Match next to the crates or hit them with a power-up. Break them all!
+TUT_06_1,4 taşı kare şeklinde eşleştir: Ateşböceği oluşur!,Match 4 gems in a square: a Firefly appears!
+TUT_06_2,Ateşböceğine dokun: uçup bir hedefi vurur!,Tap the firefly: it flies off and hits a target!
+TUT_08_1,5 taşı yan yana getir: sihirli Fener oluşur!,Line up 5 gems: a magic Lantern appears!
+TUT_08_2,Feneri bir taşla yer değiştir: o renkteki bütün taşlar toplanır!,Swap the lantern with a gem: every gem of that color is collected!
+TUT_09_1,İki güçlendiriciyi birbirine kaydır: süper birleşim! İki roket artı şeklinde patlar.,Swipe two power-ups into each other: super combo! Two rockets blast in a cross.
+TUT_09_2,"Bomba, Ateşböceği ve Fener de birleşebilir. Hepsini dene!","Bombs, Fireflies and Lanterns can combine too. Try them all!"
+TUT_10_1,"Koyu kareler gölge. Üstlerinde eşleşme yap ya da güçlendirici patlat, ışık geri gelsin!",Dark squares are shadows. Match on them or blast a power-up to bring the light back!
+TUT_14_1,Zincirli taşlar yer değiştiremez. Onları eşleşmeye kat ya da güçlendiriciyle vur!,Chained gems can't be swapped. Include them in a match or hit them with a power-up!

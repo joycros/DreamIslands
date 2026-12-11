@@ -23,7 +23,7 @@
  ],
  "tutorial": [
   {
-   "text": "5 taşı yan yana getir: sihirli Fener oluşur!",
+   "text": "TUT_08_1",
    "swap": [
     [
      3,
@@ -37,7 +37,7 @@
    "expect": "lantern"
   },
   {
-   "text": "Feneri bir taşla yer değiştir: o renkteki bütün taşlar toplanır!",
+   "text": "TUT_08_2",
    "swap": [
     [
      3,

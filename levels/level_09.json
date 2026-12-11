@@ -23,7 +23,7 @@
  ],
  "tutorial": [
   {
-   "text": "İki güçlendiriciyi birbirine kaydır: süper birleşim! İki roket artı şeklinde patlar.",
+   "text": "TUT_09_1",
    "swap": [
     [
      3,
@@ -36,7 +36,7 @@
    ]
   },
   {
-   "text": "Bomba, Ateşböceği ve Fener de birleşebilir. Hepsini dene!"
+   "text": "TUT_09_2"
   }
  ]
 }

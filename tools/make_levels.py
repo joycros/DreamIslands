@@ -1,6 +1,6 @@
 """Dream Islands bölüm üretici. Öğretici bölümlerin taş dizilimini doğrular ve levels/*.json yazar.
 Kullanım: python3 tools/make_levels.py"""
-import json, random, os
+import json, random, os, csv
 
 COLS = ROWS = 8
 KEYS = ["yildiz", "kristal", "yaprak", "ay", "alev"]
@@ -187,7 +187,7 @@ L.append({"name": "Ay ışığı", "moves": 24, "colors": ["yildiz", "kristal", 
   "board": ["........", "........", ".ssssss.", ".ssssss.", ".ssssss.", ".ssssss.", "........", "........"]})
 # 13
 L.append({"name": "Elmas ada", "moves": 23, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"kristal": 35, "alev": 35},
-  "board": ["xx....xx", "x......x", "........", "........", "........", "........", "x......x", "xx....xx"]})
+  "board": ["xxx...xxx", "xx.....xx", "x.......x", ".........", ".........", ".........", "x.......x", "xx.....xx", "xxx...xxx"]})
 # 14 - zincir
 L.append({"name": "Zincirler", "moves": 22, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"chain": 12},
   "board": ["........", "z.z..z.z", ".z.zz.z.", "........", "z.z..z.z", "........", ".z.zz.z.", "........"],
@@ -210,7 +210,7 @@ L.append({"name": "Kum saati", "moves": 27, "colors": ["yildiz", "kristal", "yap
   "board": ["........", ".C.CC.C.", "x......x", "xx.ss.xx", "xx.ss.xx", "x.ssss.x", ".B.ss.B.", "BBssssBB"]})
 # 20 - ada muhafızı
 L.append({"name": "Ada muhafızı", "moves": 30, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"box": 12, "chain": 8, "shadow": 16},
-  "board": ["z......z", ".D.DD.D.", ".zCssCz.", "..ssss..", "..ssss..", ".zCssCz.", ".B.BB.B.", "z......z"]})
+  "board": ["....x....", ".D..x..D.", ".zCsxsCz.", "..ssxss..", "..ssxss..", "xxx...xxx", ".zC...Cz.", "..sssss..", ".B.B.B.B.", "z.......z"]})
 
 def starved_cells(board):
     """Sandık altında kalıp yukarıdan hiç beslenemeyen hücreler (bölüm tasarım hatası)."""
@@ -218,9 +218,8 @@ def starved_cells(board):
     fed = set()
     for x in range(COLS):
         for y in range(ROWS):
-            if board[y][x] != 'x':
-                if ok(x, y): fed.add((x, y))
-                break
+            if board[y][x] != 'x' and (y == 0 or board[y - 1][x] == 'x') and ok(x, y):
+                fed.add((x, y))
     for y in range(ROWS):
         for x in range(COLS):
             if not ok(x, y) or (x, y) in fed: continue
@@ -231,13 +230,53 @@ def starved_cells(board):
 
 # Test botuna göre ayarlanmış hamle sayıları (bot ortalama ~%30 hamle artırarak kazanacak şekilde).
 MOVES = {1: 20, 2: 22, 3: 20, 4: 18, 5: 28, 6: 20, 7: 27, 8: 20, 9: 16, 10: 16,
-         11: 30, 12: 15, 13: 21, 14: 18, 15: 26, 16: 19, 17: 28, 18: 19, 19: 19, 20: 22}
+         11: 30, 12: 15, 13: 21, 14: 18, 15: 26, 16: 19, 17: 28, 18: 19, 19: 19, 20: 28}
+
+
+# Öğretici metinlerinin İngilizcesi (Türkçe metin -> İngilizce)
+EN = {
+    "Bir taşı yanındaki taşla yer değiştir ve aynı renkten 3 taşı yan yana getir!": "Swap a gem with its neighbor to line up 3 of the same color!",
+    "Harika! 20 hamlede 30 yaprak topla. Kalan hamlelerin sağ üstte yazıyor.": "Great! Collect 30 leaves in 20 moves. Your remaining moves are shown at the top right.",
+    "4 taşı yan yana getir: bir Roket oluşur!": "Line up 4 gems: a Rocket appears!",
+    "Rokete dokun: bütün sırayı temizler!": "Tap the rocket: it clears the whole row!",
+    "Güçlendiricileri bir taşla yer değiştirerek de patlatabilirsin.": "You can also fire power-ups by swapping them with a gem.",
+    "İki hedef var!": "Two goals!",
+    "Taşları L ya da T şeklinde eşleştir: Bomba oluşur!": "Match gems in an L or T shape: a Bomb appears!",
+    "Bombaya dokun: çevresindeki her şeyi patlatır!": "Tap the bomb: it blasts everything around it!",
+    "Sandıkların yanında eşleşme yap ya da güçlendiriciyle vur. Hepsini kır!": "Match next to the crates or hit them with a power-up. Break them all!",
+    "4 taşı kare şeklinde eşleştir: Ateşböceği oluşur!": "Match 4 gems in a square: a Firefly appears!",
+    "Ateşböceğine dokun: uçup bir hedefi vurur!": "Tap the firefly: it flies off and hits a target!",
+    "5 taşı yan yana getir: sihirli Fener oluşur!": "Line up 5 gems: a magic Lantern appears!",
+    "Feneri bir taşla yer değiştir: o renkteki bütün taşlar toplanır!": "Swap the lantern with a gem: every gem of that color is collected!",
+    "İki güçlendiriciyi birbirine kaydır: süper birleşim! İki roket artı şeklinde patlar.": "Swipe two power-ups into each other: super combo! Two rockets blast in a cross.",
+    "Bomba, Ateşböceği ve Fener de birleşebilir. Hepsini dene!": "Bombs, Fireflies and Lanterns can combine too. Try them all!",
+    "Koyu kareler gölge. Üstlerinde eşleşme yap ya da güçlendirici patlat, ışık geri gelsin!": "Dark squares are shadows. Match on them or blast a power-up to bring the light back!",
+    "Zincirli taşlar yer değiştiremez. Onları eşleşmeye kat ya da güçlendiriciyle vur!": "Chained gems can't be swapped. Include them in a match or hit them with a power-up!",
+}
 
 
 if __name__ == "__main__":
     os.makedirs("levels", exist_ok=True)
+    rows = [["keys", "tr", "en"]]
     for i, lv in enumerate(L, 1):
         lv = dict(lv)
+        globals()["COLS"] = max(len(r) for r in lv["board"])
+        globals()["ROWS"] = len(lv["board"])
+        lv["board"] = [r.ljust(COLS, "x") for r in lv["board"]]
+        # Metinler çeviri tablosuna, bölüme anahtar yazılır.
+        if "intro" in lv:
+            k = f"INTRO_{i:02d}"
+            rows.append([k, lv["intro"], EN[lv["intro"]]])
+            lv["intro"] = k
+        if "tutorial" in lv:
+            steps = []
+            for j, st in enumerate(lv["tutorial"], 1):
+                st = dict(st)
+                k = f"TUT_{i:02d}_{j}"
+                rows.append([k, st["text"], EN[st["text"]]])
+                st["text"] = k
+                steps.append(st)
+            lv["tutorial"] = steps
         lv["moves"] = MOVES.get(i, lv["moves"])
         # Engel hedefleri tahtadaki gerçek sayıya eşitlenir.
         cnt = {"box": 0, "chain": 0, "shadow": 0}
@@ -260,4 +299,6 @@ if __name__ == "__main__":
         lv.pop("fixed", None)
         with open(f"levels/level_{i:02d}.json", "w", encoding="utf-8") as f:
             json.dump(lv, f, ensure_ascii=False, indent=1)
+    with open("locale/levels.csv", "w", encoding="utf-8", newline="") as f:
+        csv.writer(f).writerows(rows)
     print(len(L), "bölüm yazıldı")

@@ -22,7 +22,7 @@
  ],
  "tutorial": [
   {
-   "text": "Bir taşı yanındaki taşla yer değiştir ve aynı renkten 3 taşı yan yana getir!",
+   "text": "TUT_01_1",
    "swap": [
     [
      3,
@@ -36,7 +36,7 @@
    "expect": "match"
   },
   {
-   "text": "Harika! 20 hamlede 30 yaprak topla. Kalan hamlelerin sağ üstte yazıyor."
+   "text": "TUT_01_2"
   }
  ],
  "pieces": [

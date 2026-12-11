@@ -24,7 +24,7 @@
  ],
  "tutorial": [
   {
-   "text": "4 taşı kare şeklinde eşleştir: Ateşböceği oluşur!",
+   "text": "TUT_06_1",
    "swap": [
     [
      3,
@@ -38,7 +38,7 @@
    "expect": "firefly"
   },
   {
-   "text": "Ateşböceğine dokun: uçup bir hedefi vurur!",
+   "text": "TUT_06_2",
    "tap": [
     3,
     7

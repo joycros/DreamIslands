@@ -22,7 +22,7 @@
  ],
  "tutorial": [
   {
-   "text": "4 taşı yan yana getir: bir Roket oluşur!",
+   "text": "TUT_02_1",
    "swap": [
     [
      4,
@@ -36,14 +36,14 @@
    "expect": "rocket"
   },
   {
-   "text": "Rokete dokun: bütün sırayı temizler!",
+   "text": "TUT_02_2",
    "tap": [
     4,
     6
    ]
   },
   {
-   "text": "Güçlendiricileri bir taşla yer değiştirerek de patlatabilirsin."
+   "text": "TUT_02_3"
   }
  ],
  "pieces": [
