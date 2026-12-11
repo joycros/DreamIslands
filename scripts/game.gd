@@ -1995,7 +1995,7 @@ func _build_hud() -> void:
 	goal_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var goal_box := VBoxContainer.new()
 	goal_box.alignment = BoxContainer.ALIGNMENT_BEGIN
-	goal_box.add_theme_constant_override("separation", 10)
+	goal_box.add_theme_constant_override("separation", 18)
 	goal_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	goal_box.add_child(make_label(tr("GOAL"), 38, Color.WHITE, 10))
 	goal_row = HBoxContainer.new()
@@ -2067,7 +2067,7 @@ func _build_hud() -> void:
 	bottom_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_root.add_child(bottom_bar)
 
-	menu_btn = make_button(tr("BTN_MENU"), Color("5b3cc4"), Color("23125e"), Vector2(260, 124), 42)
+	menu_btn = make_button(tr("BTN_MENU"), Color("5b3cc4"), Color("23125e"), Vector2(260, 124), 38)
 	menu_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	menu_btn.offset_left = -300
 	menu_btn.offset_top = -(144 + inset_bottom)
@@ -2112,10 +2112,10 @@ func _build_goal_hud() -> void:
 	goal_labels.clear()
 	goal_icons.clear()
 	goal_checks.clear()
-	var icon_size := 96 if goal_order.size() <= 2 else 72
+	var icon_size := 72 if goal_order.size() <= 2 else 60
 	for k in goal_order:
 		var item := VBoxContainer.new()
-		item.add_theme_constant_override("separation", -14)
+		item.add_theme_constant_override("separation", -10)
 		item.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var icon := TextureRect.new()
 		icon.texture = _goal_texture(k)
@@ -2137,7 +2137,7 @@ func _build_goal_hud() -> void:
 		chk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon.add_child(chk)
 		goal_checks[k] = chk
-		var lbl := make_label("", 40, Color("3a2470"), 0)
+		var lbl := make_label("", 36, Color("3a2470"), 0)
 		item.add_child(lbl)
 		goal_row.add_child(item)
 		goal_labels[k] = lbl
@@ -2183,7 +2183,7 @@ func show_end(won: bool) -> void:
 		box_.add_child(make_label(tr("WIN_TITLE"), 96, Color("fff1a8"), 16))
 		box_.add_child(make_label(tr("WIN_TEXT"), 42, Color.WHITE, 8))
 		var last := level_num >= Progress.LEVEL_COUNT
-		var next_btn := make_button(tr("BTN_SOON") if last else tr("BTN_CONTINUE"), Color("4cc93a"), Color("1d5410"), Vector2(520, 140), 58)
+		var next_btn := make_button(tr("BTN_SOON") if last else tr("BTN_CONTINUE"), Color("4cc93a"), Color("1d5410"), Vector2(520, 140), 52)
 		next_btn.pressed.connect(func():
 			if last:
 				go_menu()
@@ -2198,10 +2198,10 @@ func show_end(won: bool) -> void:
 			if goals[k] > 0:
 				parts.append(str(goals[k]))
 		box_.add_child(make_label(tr("LOSE_TEXT"), 42, Color.WHITE, 8))
-		var retry := make_button(tr("BTN_RETRY"), Color("4cc93a"), Color("1d5410"), Vector2(520, 140), 58)
+		var retry := make_button(tr("BTN_RETRY"), Color("4cc93a"), Color("1d5410"), Vector2(520, 140), 52)
 		retry.pressed.connect(func(): start_level(level_num, false))
 		box_.add_child(_centered(retry))
-	var menu_b := make_button(tr("BTN_MENU"), Color("5b3cc4"), Color("23125e"), Vector2(520, 120), 48)
+	var menu_b := make_button(tr("BTN_MENU"), Color("5b3cc4"), Color("23125e"), Vector2(520, 120), 44)
 	menu_b.pressed.connect(go_menu)
 	box_.add_child(_centered(menu_b))
 	panel.modulate.a = 0.0

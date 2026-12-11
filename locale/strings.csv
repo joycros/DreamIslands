@@ -1,7 +1,7 @@
 keys,tr,en
 GOAL,Hedef,Goal
 MOVES,Hamle,Moves
-LEVEL_N,Seviye %d,Level %d
+LEVEL_N,Bölüm %d,Level %d
 LEVEL_BTN,Bölüm %d,Level %d
 AREA_BTN,Ada %d,Island %d
 COMBO_1,Harika!,Great!

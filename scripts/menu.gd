@@ -124,6 +124,7 @@ func _build_ui() -> void:
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	hud_root.add_child(_full(bg))
 	_build_ambience(vs)
+	_build_characters(vs, ib)
 
 	_build_top_bar(it)
 
@@ -138,7 +139,7 @@ func _build_ui() -> void:
 	row.add_theme_constant_override("separation", 26)
 	hud_root.add_child(row)
 
-	var play := _button(tr("LEVEL_BTN") % lv, "green", Vector2(0, 190), 78)
+	var play := _button(tr("LEVEL_BTN") % lv, "green", Vector2(0, 190), 70)
 	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	play.pressed.connect(func(): _start(Progress.next_level()))
 	row.add_child(play)
@@ -267,6 +268,103 @@ func _build_ambience(vs: Vector2) -> void:
 	gg.colors = PackedColorArray([Color(1, 1, 0.85, 0), Color(1, 1, 0.85, 0.9), Color(1, 1, 0.85, 0)])
 	glints.color_ramp = gg
 	fx.add_child(glints)
+
+
+## Kâşif iskelede durur, Puf yanında süzülür; ikisine de dokunulabilir.
+func _build_characters(vs: Vector2, ib: float) -> void:
+	var ktex: Texture2D = load("res://assets/ui/kasif.png")
+	var ptex: Texture2D = load("res://assets/ui/puf.png")
+	var feet_y := vs.y - (430.0 + ib) + 30.0
+	var kh := clampf(feet_y - vs.y * 0.42, 560.0, 820.0)
+	var ks := kh / ktex.get_size().y
+
+	# Kâşif: ayak tabanından ölçeklenir, hafifçe nefes alır.
+	var hero := Control.new()
+	hero.size = ktex.get_size() * ks
+	hero.position = Vector2(vs.x * 0.06, feet_y - hero.size.y)
+	hero.pivot_offset = Vector2(hero.size.x * 0.5, hero.size.y)
+	hud_root.add_child(hero)
+	var hy := hero.position.y
+	var shadow := Sprite2D.new()
+	shadow.texture = _soft_dot(Color(0, 0, 0, 0.55))
+	shadow.scale = Vector2(hero.size.x / 230.0, 0.32)
+	shadow.position = Vector2(hero.size.x * 0.52, hero.size.y - 8)
+	hero.add_child(shadow)
+	var kimg := _tex_rect("res://assets/ui/kasif.png")
+	hero.add_child(_full(kimg))
+	# Fener ışığı
+	var glow := Sprite2D.new()
+	glow.texture = _soft_dot(Color(0.55, 1.0, 0.95, 0.75))
+	glow.position = Vector2(156.5, 200.2) * ks
+	glow.scale = Vector2.ONE * 1.4 * ks / 0.7
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	glow.material = add
+	hero.add_child(glow)
+	var gl := glow.create_tween().set_loops()
+	gl.tween_property(glow, "modulate:a", 0.45, 1.1).set_trans(Tween.TRANS_SINE)
+	gl.tween_property(glow, "modulate:a", 1.0, 1.1).set_trans(Tween.TRANS_SINE)
+	var br := hero.create_tween().set_loops()
+	br.tween_property(hero, "scale", Vector2(1.0, 1.015), 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	br.tween_property(hero, "scale", Vector2.ONE, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_on_tap(hero, func():
+		Settings.vibrate(20)
+		br.pause()
+		var j := hero.create_tween()
+		j.tween_property(hero, "scale", Vector2(1.06, 0.92), 0.08)
+		j.tween_property(hero, "scale", Vector2(0.96, 1.06), 0.12)
+		j.parallel().tween_property(hero, "position:y", hy - 40, 0.16).set_ease(Tween.EASE_OUT)
+		j.tween_property(hero, "position:y", hy, 0.18).set_ease(Tween.EASE_IN)
+		j.parallel().tween_property(hero, "scale", Vector2.ONE, 0.18)
+		j.tween_callback(func(): br.play()))
+
+	# Puf: kâşifin sağında süzülür.
+	var ph := kh * 0.30
+	var puf := Control.new()
+	puf.size = ptex.get_size() * (ph / ptex.get_size().y)
+	puf.position = Vector2(hero.position.x + hero.size.x * 0.92, hero.position.y + kh * 0.08)
+	puf.pivot_offset = puf.size * 0.5
+	hud_root.add_child(puf)
+	puf.add_child(_full(_tex_rect("res://assets/ui/puf.png")))
+	var y0 := puf.position.y
+	var bob := puf.create_tween().set_loops()
+	bob.tween_property(puf, "position:y", y0 - 22, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bob.parallel().tween_property(puf, "rotation", 0.06, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bob.tween_property(puf, "position:y", y0 + 10, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bob.parallel().tween_property(puf, "rotation", -0.05, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_on_tap(puf, func():
+		Settings.vibrate(20)
+		var t := puf.create_tween()
+		t.tween_property(puf, "scale", Vector2(1.18, 0.86), 0.09)
+		t.tween_property(puf, "scale", Vector2(0.9, 1.12), 0.1)
+		t.tween_property(puf, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+
+
+## Ölçeği bozmadan dokunma: bırakınca, parmak hâlâ üstündeyse çalışır.
+func _on_tap(c: Control, cb: Callable) -> void:
+	c.mouse_filter = Control.MOUSE_FILTER_STOP
+	c.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				c.set_meta("down", true)
+			elif c.get_meta("down", false):
+				c.set_meta("down", false)
+				if Rect2(Vector2.ZERO, c.size).has_point(e.position):
+					cb.call())
+
+
+func _soft_dot(c: Color) -> Texture2D:
+	var g := Gradient.new()
+	g.set_color(0, c)
+	g.set_color(1, Color(c.r, c.g, c.b, 0.0))
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.width = 256
+	t.height = 256
+	return t
 
 
 ## Üst çubuk: profil, altın, can, yıldız, ayarlar.
@@ -505,7 +603,7 @@ func _open_levels() -> void:
 	for n in range(1, Progress.LEVEL_COUNT + 1):
 		var done := Progress.is_completed(n)
 		var open := Progress.is_unlocked(n)
-		var b := _button(str(n), "green" if done else "orange", Vector2(150, 150), 64)
+		var b := _button(str(n), "green" if done else "orange", Vector2(150, 150), 58)
 		b.disabled = not open
 		b.pressed.connect(func(): _start(n))
 		grid.add_child(b)
@@ -522,12 +620,12 @@ func _open_settings() -> void:
 	row.add_child(_toggle("SET_SOUND", "ses", func(): return Settings.sound, func(on): Settings.sound = on))
 	row.add_child(_toggle("SET_VIBRATION", "titresim", func(): return Settings.vibration, func(on): Settings.vibration = on))
 
-	var lang := _button("%s: %s" % [tr("SET_LANGUAGE"), tr("LANG_NAME")], "purple", Vector2(560, 130), 46)
+	var lang := _button("%s: %s" % [tr("SET_LANGUAGE"), tr("LANG_NAME")], "purple", Vector2(560, 130), 40)
 	lang.pressed.connect(func():
 		Settings.next_language()
 		get_tree().reload_current_scene())
 	v.add_child(_center(lang))
-	var privacy := _button(tr("SET_PRIVACY"), "orange", Vector2(560, 124), 40)
+	var privacy := _button(tr("SET_PRIVACY"), "orange", Vector2(560, 124), 36)
 	privacy.pressed.connect(_soon)
 	v.add_child(_center(privacy))
 	var ver := _label(tr("SET_VERSION") % str(ProjectSettings.get_setting("application/config/version")) + "  ·  Joycros", 32, Color("7a4a10"), 0)

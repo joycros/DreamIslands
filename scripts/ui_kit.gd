@@ -52,7 +52,11 @@ static func style_button(b: Button, kind: String) -> void:
 		b.add_theme_color_override(c, Color.WHITE)
 	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.45))
 	b.add_theme_color_override("font_outline_color", OUTLINES[kind])
-	b.add_theme_constant_override("outline_size", 14)
+	b.add_theme_constant_override("outline_size", 10)
+	b.add_theme_color_override("font_shadow_color", Color(OUTLINES[kind], 0.7))
+	b.add_theme_constant_override("shadow_offset_x", 0)
+	b.add_theme_constant_override("shadow_offset_y", 4)
+	b.add_theme_constant_override("shadow_outline_size", 10)
 
 
 ## Kurdeleli altın çerçeveli krem panel. Başlık kurdelenin üstüne gelir.
