@@ -80,6 +80,8 @@ var hand_tween: Tween
 
 # Düğümler
 var board_clip: Control
+var inset_top := 70.0
+var inset_bottom := 24.0
 var pieces_root: Node2D
 var cover_root: Node2D
 var fx_root: Node2D
@@ -92,6 +94,7 @@ var goal_labels := {}
 var goal_icons := {}
 var goal_checks := {}
 var bubble: PanelContainer
+var menu_btn: Button
 var bubble_label: Label
 var end_overlay: Control
 
@@ -153,6 +156,8 @@ func _ready() -> void:
 	hand.z_index = 10
 	add_child(hand)
 
+	inset_top = UiKit.top_inset(get_viewport())
+	inset_bottom = UiKit.bottom_inset(get_viewport())
 	_build_hud()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -1535,6 +1540,7 @@ func next_tutorial_step() -> void:
 	var st := _tut_step()
 	tut_waiting = true
 	bubble.visible = true
+	menu_btn.visible = false
 	var txt: String = st.get("text", "")
 	if st.get("swap") == null and st.get("tap") == null:
 		txt += "\n[dokun]"
@@ -1635,6 +1641,8 @@ func _hide_tutorial() -> void:
 	_hide_tutorial_overlay()
 	if bubble:
 		bubble.visible = false
+	if menu_btn:
+		menu_btn.visible = true
 
 
 # ================================================================ efektler
@@ -1735,8 +1743,8 @@ func _pop(icon: Control) -> void:
 
 func _layout() -> void:
 	var vs := get_viewport_rect().size
-	var top_h := 350.0
-	var bottom_h := 200.0
+	var top_h := inset_top + 300.0
+	var bottom_h := inset_bottom + 176.0
 	var free := vs.y - top_h - bottom_h - board_size.y
 	board_origin = Vector2(round((vs.x - board_size.x) * 0.5), round(top_h + maxf(free * 0.35, 10.0)))
 	board_clip.position = board_origin
@@ -1838,8 +1846,8 @@ func _build_hud() -> void:
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	top.offset_left = 20
 	top.offset_right = -20
-	top.offset_top = 46
-	top.offset_bottom = 316
+	top.offset_top = inset_top
+	top.offset_bottom = inset_top + 270
 	top.add_theme_constant_override("separation", 12)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_root.add_child(top)
@@ -1919,15 +1927,15 @@ func _build_hud() -> void:
 	var bottom_bar := ColorRect.new()
 	bottom_bar.color = Color(0.06, 0.03, 0.18, 0.85)
 	bottom_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bottom_bar.offset_top = -190
+	bottom_bar.offset_top = -(166 + inset_bottom)
 	bottom_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_root.add_child(bottom_bar)
 
-	var menu_btn := make_button("Menü", Color("5b3cc4"), Color("23125e"), Vector2(260, 124), 42)
+	menu_btn = make_button("Menü", Color("5b3cc4"), Color("23125e"), Vector2(260, 124), 42)
 	menu_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	menu_btn.offset_left = -300
-	menu_btn.offset_top = -166
-	menu_btn.offset_bottom = -42
+	menu_btn.offset_top = -(144 + inset_bottom)
+	menu_btn.offset_bottom = -(20 + inset_bottom)
 	menu_btn.offset_right = -40
 	menu_btn.pressed.connect(go_menu)
 	hud_root.add_child(menu_btn)

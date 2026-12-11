@@ -96,6 +96,8 @@ func _button(text: String, bg: Color, _border: Color, size: Vector2, font: int) 
 
 
 func _build_ui() -> void:
+	var it := UiKit.top_inset(get_viewport())
+	var ib := UiKit.bottom_inset(get_viewport())
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud_root = Control.new()
@@ -111,7 +113,7 @@ func _build_ui() -> void:
 	bg_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg_img.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg_img.offset_top = 250
+	bg_img.offset_top = it + 180
 	bg_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var fade := TextureRect.new()
@@ -126,16 +128,16 @@ func _build_ui() -> void:
 	fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	fade.stretch_mode = TextureRect.STRETCH_SCALE
 	fade.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	fade.offset_top = 240
-	fade.offset_bottom = 420
+	fade.offset_top = it + 170
+	fade.offset_bottom = it + 350
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_root.add_child(bg_img)
 	hud_root.add_child(fade)
 
 	var col := VBoxContainer.new()
 	col.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	col.offset_top = 70
-	col.offset_bottom = 900
+	col.offset_top = it
+	col.offset_bottom = it + 830
 	col.add_theme_constant_override("separation", 10)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_root.add_child(col)
@@ -149,8 +151,8 @@ func _build_ui() -> void:
 	row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	row.offset_left = 40
 	row.offset_right = -40
-	row.offset_top = -420
-	row.offset_bottom = -240
+	row.offset_top = -(400 + ib)
+	row.offset_bottom = -(220 + ib)
 	row.add_theme_constant_override("separation", 30)
 	hud_root.add_child(row)
 	var play := _button("Bölüm %d" % lv, Color("4cc93a"), Color("1d5410"), Vector2(0, 180), 76)
@@ -169,26 +171,26 @@ func _build_ui() -> void:
 	var nav := ColorRect.new()
 	nav.color = Color(0.12, 0.06, 0.32, 0.92)
 	nav.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	nav.offset_top = -180
+	nav.offset_top = -(156 + ib)
 	hud_root.add_child(nav)
 	var nav_line := ColorRect.new()
 	nav_line.color = GOLD
 	nav_line.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	nav_line.offset_top = -186
-	nav_line.offset_bottom = -180
+	nav_line.offset_top = -(162 + ib)
+	nav_line.offset_bottom = -(156 + ib)
 	hud_root.add_child(nav_line)
 
 	var foot := _label("Joycros", 38, Color(1, 1, 1, 0.6), 6)
 	foot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	foot.offset_top = -120
-	foot.offset_bottom = -60
+	foot.offset_top = -(100 + ib)
+	foot.offset_bottom = -(40 + ib)
 	hud_root.add_child(foot)
 	var ver := _label("v" + str(ProjectSettings.get_setting("application/config/version")), 28, Color(1, 1, 1, 0.4), 4)
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	ver.offset_left = -200
-	ver.offset_top = -100
+	ver.offset_top = -(90 + ib)
 	ver.offset_right = -30
-	ver.offset_bottom = -50
+	ver.offset_bottom = -(40 + ib)
 	hud_root.add_child(ver)
 
 
