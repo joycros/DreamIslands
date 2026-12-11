@@ -8,27 +8,32 @@ Rüya Adaları: Fener Yolculuğu — Joycros'un ada keşfi temalı match-3 bulma
 
 ## Durum
 
-**v0.1.0 — ilk deneme**
+**v0.2.0**
 
-- 8x8 tahta, 5 taş (yıldız, kristal, yaprak, ay, alev)
-- Kaydırarak ya da iki taşa dokunarak yer değiştirme
-- Eşleşme, düşme, zincirleme
-- Hamle sınırı (25) ve hedef (20 yıldız, 20 yaprak)
-- 5 saniye boşta kalınca ipucu, hamle kalmazsa karıştırma
-- Kazanma / kaybetme ekranı
+- 8x8 tahta, 5 taş; kaydırma ya da iki taşa dokunma ile yer değiştirme
+- Güçlendiriciler: Roket (4'lü), Bomba (L/T), Ateşböceği (2x2 kare), Fener (5'li) ve birleşimleri
+- Engeller: sandık (1-3 kat), gölge (1-2 kat), zincir
+- Eğik düşme, zincirleme, ipucu, karıştırma, Fener Şöleni
+- Ana ekran, bölüm seçme, telefonda ilerleme kaydı
+- El işaretli öğretici
+- 20 bölüm (`levels/`, üretici: `tools/make_levels.py`)
 
 ## Sıradaki aşamalar
 
-1. Güçlendiriciler: roket, TNT, ışık topu ve birleşimleri
-2. Tek ada haritası, 10-15 bölüm, bölüm dosyaları
-3. Ses, animasyon, menüler, Puf'un tepkileri
-4. Yeni adalar ve engeller
-5. Harita etkinlikleri
+1. Gerçek grafikler (ChatGPT/Gemini)
+2. Ses, müzik, titreşim, animasyon cilası
+3. Ada haritası
+4. Altın, can, yardımcılar
+5. Yeni adalar ve engeller
+6. Harita etkinlikleri
+7. Firebase, bulut kaydı, reklam
+8. Play Store
 
 ## Test
 
 ```
-godot --headless --path . -- --autotest
+godot --headless --path . -- --autotest          # 20 bölümü bir kez oynar, tahta bütünlüğünü kontrol eder
+godot --headless --path . -- --balance=4         # her bölümü 4 kez oynar, kazanma oranı ve kalan hamle
 ```
 
 Otomatik test tahtada rastgele geçerli hamleler yapar ve tahta bütünlüğünü kontrol eder.

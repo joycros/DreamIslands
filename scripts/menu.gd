@@ -10,7 +10,7 @@ var hud_root: Control
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if "--autotest" in args or Array(args).any(func(a): return a.begins_with("--balance")):
+	if Array(args).any(func(a): return a.begins_with("--tut-shot")) or "--autotest" in args or Array(args).any(func(a): return a.begins_with("--balance")):
 		get_tree().change_scene_to_file.call_deferred("res://scenes/game.tscn")
 		return
 	randomize()

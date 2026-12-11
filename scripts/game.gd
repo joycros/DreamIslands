@@ -148,6 +148,16 @@ func _ready() -> void:
 		test_mode = true
 		_run_tests(args)
 	else:
+		for a in args:
+			if a.begins_with("--tut-shot="):
+				var parts := a.substr(11).split(":")
+				Progress.current = int(parts[0])
+				start_level(Progress.current)
+				await _wait(2.5)
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png(parts[1])
+				get_tree().quit()
+				return
 		start_level(Progress.current)
 
 
@@ -1718,7 +1728,7 @@ func _layout() -> void:
 	board_clip.position = board_origin
 	fx_root.position = board_origin
 	if bubble:
-		bubble.position = Vector2(60, board_origin.y + board_size.y + 50)
+		bubble.position = Vector2(60, board_origin.y + board_size.y + 28)
 		bubble.size = Vector2(vs.x - 120, 0)
 	queue_redraw()
 

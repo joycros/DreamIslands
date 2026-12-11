@@ -229,10 +229,16 @@ def starved_cells(board):
     return [(x, y) for y in range(ROWS) for x in range(COLS) if ok(x, y) and (x, y) not in fed]
 
 
+# Test botuna göre ayarlanmış hamle sayıları (bot ortalama ~%30 hamle artırarak kazanacak şekilde).
+MOVES = {1: 20, 2: 22, 3: 20, 4: 18, 5: 28, 6: 20, 7: 27, 8: 20, 9: 16, 10: 16,
+         11: 30, 12: 15, 13: 21, 14: 18, 15: 26, 16: 19, 17: 28, 18: 19, 19: 19, 20: 22}
+
+
 if __name__ == "__main__":
     os.makedirs("levels", exist_ok=True)
     for i, lv in enumerate(L, 1):
         lv = dict(lv)
+        lv["moves"] = MOVES.get(i, lv["moves"])
         # Engel hedefleri tahtadaki gerçek sayıya eşitlenir.
         cnt = {"box": 0, "chain": 0, "shadow": 0}
         for row in lv["board"]:
