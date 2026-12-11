@@ -1,0 +1,41 @@
+{
+ "name": "Süper birleşim",
+ "moves": 22,
+ "colors": [
+  "yildiz",
+  "yaprak",
+  "ay",
+  "alev"
+ ],
+ "goals": {
+  "box": 14
+ },
+ "board": [
+  "........",
+  "BBB..BBB",
+  "........",
+  "........",
+  "...rR...",
+  "........",
+  "BBB..BBB",
+  "........"
+ ],
+ "tutorial": [
+  {
+   "text": "İki güçlendiriciyi birbirine kaydır: süper birleşim! İki roket artı şeklinde patlar.",
+   "swap": [
+    [
+     3,
+     4
+    ],
+    [
+     4,
+     4
+    ]
+   ]
+  },
+  {
+   "text": "Bomba, Ateşböceği ve Fener de birleşebilir. Hepsini dene!"
+  }
+ ]
+}

@@ -1,0 +1,56 @@
+{
+ "name": "Bomba",
+ "moves": 22,
+ "colors": [
+  "yildiz",
+  "yaprak",
+  "ay",
+  "alev"
+ ],
+ "goals": {
+  "ay": 20
+ },
+ "board": [
+  "........",
+  "........",
+  "........",
+  "........",
+  "........",
+  "........",
+  "........",
+  "........"
+ ],
+ "tutorial": [
+  {
+   "text": "Taşları L ya da T şeklinde eşleştir: Bomba oluşur!",
+   "swap": [
+    [
+     4,
+     5
+    ],
+    [
+     5,
+     5
+    ]
+   ],
+   "expect": "bomb"
+  },
+  {
+   "text": "Bombaya dokun: çevresindeki her şeyi patlatır!",
+   "tap": [
+    4,
+    7
+   ]
+  }
+ ],
+ "pieces": [
+  "33203224",
+  "04234400",
+  "32404330",
+  "32230304",
+  "43342402",
+  "34332342",
+  "24203323",
+  "32033223"
+ ]
+}

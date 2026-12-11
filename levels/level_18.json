@@ -1,0 +1,26 @@
+{
+ "name": "Sisli orman",
+ "moves": 27,
+ "colors": [
+  "yildiz",
+  "kristal",
+  "yaprak",
+  "ay",
+  "alev"
+ ],
+ "goals": {
+  "shadow": 16,
+  "chain": 8,
+  "yaprak": 15
+ },
+ "board": [
+  "........",
+  ".z....z.",
+  "..ssss..",
+  ".zssssz.",
+  ".zssssz.",
+  "..ssss..",
+  ".z....z.",
+  "........"
+ ]
+}

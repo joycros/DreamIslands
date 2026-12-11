@@ -1,0 +1,38 @@
+{
+ "name": "Sandıklar",
+ "moves": 24,
+ "colors": [
+  "yildiz",
+  "kristal",
+  "yaprak",
+  "alev"
+ ],
+ "goals": {
+  "box": 12
+ },
+ "board": [
+  "........",
+  "........",
+  "........",
+  ".BBBBBB.",
+  ".BBBBBB.",
+  "........",
+  "........",
+  "........"
+ ],
+ "tutorial": [
+  {
+   "text": "Sandıkların yanında eşleşme yap ya da güçlendiriciyle vur. Hepsini kır!",
+   "cells": [
+    [
+     1,
+     3
+    ],
+    [
+     6,
+     4
+    ]
+   ]
+  }
+ ]
+}

@@ -1,0 +1,62 @@
+{
+ "name": "Fener",
+ "moves": 22,
+ "colors": [
+  "yildiz",
+  "kristal",
+  "yaprak",
+  "alev"
+ ],
+ "goals": {
+  "yildiz": 28
+ },
+ "board": [
+  "........",
+  "........",
+  "........",
+  "........",
+  "........",
+  "........",
+  "........",
+  "........"
+ ],
+ "tutorial": [
+  {
+   "text": "5 taşı yan yana getir: sihirli Fener oluşur!",
+   "swap": [
+    [
+     3,
+     5
+    ],
+    [
+     3,
+     6
+    ]
+   ],
+   "expect": "lantern"
+  },
+  {
+   "text": "Feneri bir taşla yer değiştir: o renkteki bütün taşlar toplanır!",
+   "swap": [
+    [
+     3,
+     6
+    ],
+    [
+     3,
+     7
+    ]
+   ]
+  }
+ ],
+ "pieces": [
+  "04120224",
+  "04211042",
+  "40140201",
+  "14402122",
+  "42011244",
+  "44104422",
+  "10020011",
+  "10411441"
+ ]
+}

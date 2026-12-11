@@ -1,0 +1,23 @@
+{
+ "name": "Derin gölge",
+ "moves": 26,
+ "colors": [
+  "yildiz",
+  "kristal",
+  "yaprak",
+  "alev"
+ ],
+ "goals": {
+  "shadow": 24
+ },
+ "board": [
+  "........",
+  "........",
+  "sSssssSs",
+  "........",
+  "........",
+  "sSssssSs",
+  "sSSssSSs",
+  "........"
+ ]
+}

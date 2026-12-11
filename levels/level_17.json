@@ -1,0 +1,24 @@
+{
+ "name": "Hazine odası",
+ "moves": 28,
+ "colors": [
+  "yildiz",
+  "kristal",
+  "yaprak",
+  "ay",
+  "alev"
+ ],
+ "goals": {
+  "box": 14
+ },
+ "board": [
+  "........",
+  "........",
+  "........",
+  "DD....DD",
+  "CC....CC",
+  "..BBBB..",
+  "........",
+  "........"
+ ]
+}

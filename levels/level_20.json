@@ -1,0 +1,26 @@
+{
+ "name": "Ada muhafızı",
+ "moves": 30,
+ "colors": [
+  "yildiz",
+  "kristal",
+  "yaprak",
+  "ay",
+  "alev"
+ ],
+ "goals": {
+  "box": 12,
+  "chain": 8,
+  "shadow": 16
+ },
+ "board": [
+  "z......z",
+  ".D.DD.D.",
+  ".zCssCz.",
+  "..ssss..",
+  "..ssss..",
+  ".zCssCz.",
+  ".B.BB.B.",
+  "z......z"
+ ]
+}

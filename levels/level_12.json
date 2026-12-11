@@ -1,0 +1,24 @@
+{
+ "name": "Ay ışığı",
+ "moves": 24,
+ "colors": [
+  "yildiz",
+  "kristal",
+  "yaprak",
+  "ay"
+ ],
+ "goals": {
+  "shadow": 16,
+  "yaprak": 20
+ },
+ "board": [
+  "........",
+  "........",
+  "..ssss..",
+  "..ssss..",
+  "..ssss..",
+  "..ssss..",
+  "........",
+  "........"
+ ]
+}

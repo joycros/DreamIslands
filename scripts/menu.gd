@@ -1,0 +1,215 @@
+extends Node2D
+## Ana menü: oyun adı, Oyna düğmesi, bölüm seçme.
+
+const GOLD := Color("f3c35b")
+
+var stars: Array = []
+var levels_overlay: Control
+var hud_root: Control
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if "--autotest" in args or Array(args).any(func(a): return a.begins_with("--balance")):
+		get_tree().change_scene_to_file.call_deferred("res://scenes/game.tscn")
+		return
+	randomize()
+	for i in 90:
+		stars.append(Vector3(randf(), randf(), randf_range(1.5, 4.5)))
+	_build_ui()
+	get_viewport().size_changed.connect(queue_redraw)
+	for a in args:
+		if a.begins_with("--menu-shot="):
+			_shot(a.substr(12))
+
+
+func _shot(path: String) -> void:
+	await get_tree().create_timer(0.8).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(path)
+	_open_levels()
+	await get_tree().create_timer(0.5).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(path.replace(".png", "_levels.png"))
+	get_tree().quit()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if levels_overlay and levels_overlay.visible:
+			levels_overlay.visible = false
+		else:
+			get_tree().quit()
+
+
+func _draw() -> void:
+	var vs := get_viewport_rect().size
+	var top := Color("4a2f9e")
+	var bottom := Color("0f0828")
+	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(vs.x, 0), vs, Vector2(0, vs.y)]),
+		PackedColorArray([top, top, bottom, bottom]))
+	for s in stars:
+		draw_circle(Vector2(s.x * vs.x, s.y * vs.y), s.z, Color(1, 0.95, 0.8, 0.2 + s.z * 0.1))
+	# Ada silüetleri
+	var base_y := vs.y * 0.80
+	draw_circle(Vector2(vs.x * 0.22, base_y + 260), 330, Color("1d1250"))
+	draw_circle(Vector2(vs.x * 0.82, base_y + 300), 380, Color("170e42"))
+	draw_circle(Vector2(vs.x * 0.5, base_y + 520), 520, Color("120a33"))
+	# Ay ışığı
+	draw_circle(Vector2(vs.x * 0.78, vs.y * 0.12), 90, Color(1, 0.95, 0.75, 0.10))
+	draw_circle(Vector2(vs.x * 0.78, vs.y * 0.12), 58, Color(1, 0.96, 0.8, 0.9))
+
+
+func _label(text: String, size: int, col := Color.WHITE, outline := 12) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", Color("1d1046"))
+	l.add_theme_constant_override("outline_size", outline)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _style(bg: Color, border: Color, radius := 44, bw := 6) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.set_corner_radius_all(radius)
+	sb.set_border_width_all(bw)
+	sb.border_color = border
+	sb.content_margin_left = 24
+	sb.content_margin_right = 24
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 16
+	return sb
+
+
+func _button(text: String, bg: Color, border: Color, size: Vector2, font: int) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = size
+	b.add_theme_font_size_override("font_size", font)
+	b.add_theme_color_override("font_outline_color", border)
+	b.add_theme_constant_override("outline_size", 10)
+	for st in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(st, _style(bg.darkened(0.12) if st == "pressed" else bg, border))
+	b.add_theme_stylebox_override("disabled", _style(Color("3a3354"), Color("221c38")))
+	return b
+
+
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	hud_root = Control.new()
+	hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(hud_root)
+
+	var col := VBoxContainer.new()
+	col.set_anchors_preset(Control.PRESET_FULL_RECT)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 18)
+	hud_root.add_child(col)
+
+	var tiles := HBoxContainer.new()
+	tiles.alignment = BoxContainer.ALIGNMENT_CENTER
+	tiles.add_theme_constant_override("separation", 12)
+	for n in ["yildiz", "kristal", "yaprak", "ay", "alev"]:
+		var t := TextureRect.new()
+		t.texture = load("res://assets/tiles/%s.png" % n)
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		t.custom_minimum_size = Vector2(110, 110)
+		tiles.add_child(t)
+	col.add_child(tiles)
+	col.add_child(_spacer(30))
+	col.add_child(_label("Dream Islands", 150, Color("fff4c2"), 22))
+	col.add_child(_label("Lantern Quest", 86, GOLD, 16))
+	col.add_child(_label("Rüya Adaları: Fener Yolculuğu", 40, Color(1, 1, 1, 0.85), 8))
+	col.add_child(_spacer(150))
+
+	var lv := Progress.next_level()
+	var play := _button("Oyna", Color("4cc93a"), Color("1d5410"), Vector2(600, 170), 84)
+	play.pressed.connect(func(): _start(Progress.next_level()))
+	col.add_child(_center(play))
+	col.add_child(_label("Seviye %d" % lv, 48, Color.WHITE, 10))
+	col.add_child(_spacer(20))
+	var levels := _button("Bölümler", Color("5b3cc4"), Color("23125e"), Vector2(480, 130), 56)
+	levels.pressed.connect(_open_levels)
+	col.add_child(_center(levels))
+
+	var foot := _label("Joycros", 38, Color(1, 1, 1, 0.6), 6)
+	foot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	foot.offset_top = -110
+	foot.offset_bottom = -50
+	hud_root.add_child(foot)
+	var ver := _label("v" + str(ProjectSettings.get_setting("application/config/version")), 28, Color(1, 1, 1, 0.4), 4)
+	ver.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	ver.offset_left = -200
+	ver.offset_top = -100
+	ver.offset_right = -30
+	ver.offset_bottom = -50
+	hud_root.add_child(ver)
+
+
+func _spacer(h: int) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, h)
+	return c
+
+
+func _center(c: Control) -> CenterContainer:
+	var cc := CenterContainer.new()
+	cc.add_child(c)
+	return cc
+
+
+func _start(n: int) -> void:
+	Progress.current = n
+	get_tree().change_scene_to_file("res://scenes/game.tscn")
+
+
+func _open_levels() -> void:
+	if levels_overlay:
+		levels_overlay.queue_free()
+	levels_overlay = Control.new()
+	levels_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud_root.add_child(levels_overlay)
+	var dim := ColorRect.new()
+	dim.color = Color(0.03, 0.01, 0.1, 0.8)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	levels_overlay.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	levels_overlay.add_child(center)
+	var panel := PanelContainer.new()
+	var sb := _style(Color(0.15, 0.09, 0.38, 1), GOLD, 50, 8)
+	sb.content_margin_left = 50
+	sb.content_margin_right = 50
+	sb.content_margin_top = 40
+	sb.content_margin_bottom = 50
+	panel.add_theme_stylebox_override("panel", sb)
+	center.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 30)
+	panel.add_child(v)
+	v.add_child(_label("Bölümler", 80, Color("fff1a8"), 14))
+	v.add_child(_label("1. Ada: Fener Koyu", 40, GOLD, 8))
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 24)
+	grid.add_theme_constant_override("v_separation", 24)
+	for n in range(1, Progress.LEVEL_COUNT + 1):
+		var done := Progress.is_completed(n)
+		var open := Progress.is_unlocked(n)
+		var bg := Color("4cc93a") if done else (Color("f0a53a") if open else Color("3a3354"))
+		var border := Color("1d5410") if done else (Color("7a4a10") if open else Color("221c38"))
+		var b := _button(str(n), bg, border, Vector2(150, 150), 64)
+		b.disabled = not open
+		b.pressed.connect(func(): _start(n))
+		grid.add_child(b)
+	v.add_child(_center(grid))
+	var close := _button("Kapat", Color("5b3cc4"), Color("23125e"), Vector2(400, 120), 50)
+	close.pressed.connect(func(): levels_overlay.visible = false)
+	v.add_child(_center(close))

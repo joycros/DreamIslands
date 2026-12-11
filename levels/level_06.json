@@ -1,0 +1,57 @@
+{
+ "name": "Ateşböceği",
+ "moves": 22,
+ "colors": [
+  "kristal",
+  "yaprak",
+  "ay",
+  "alev"
+ ],
+ "goals": {
+  "box": 8,
+  "alev": 14
+ },
+ "board": [
+  "BB....BB",
+  "B......B",
+  "........",
+  "........",
+  "........",
+  "........",
+  "........",
+  "........"
+ ],
+ "tutorial": [
+  {
+   "text": "4 taşı kare şeklinde eşleştir: Ateşböceği oluşur!",
+   "swap": [
+    [
+     3,
+     7
+    ],
+    [
+     4,
+     7
+    ]
+   ],
+   "expect": "firefly"
+  },
+  {
+   "text": "Ateşböceğine dokun: uçup bir hedefi vurur!",
+   "tap": [
+    3,
+    7
+   ]
+  }
+ ],
+ "pieces": [
+  "..4214..",
+  ".334411.",
+  "24414242",
+  "34241321",
+  "32312144",
+  "11313114",
+  "12442241",
+  "22414344"
+ ]
+}

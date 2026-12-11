@@ -1,0 +1,52 @@
+{
+ "name": "İlk adım",
+ "moves": 20,
+ "colors": [
+  "yildiz",
+  "kristal",
+  "yaprak",
+  "ay"
+ ],
+ "goals": {
+  "yaprak": 12
+ },
+ "board": [
+  "........",
+  "........",
+  "........",
+  "........",
+  "........",
+  "........",
+  "........",
+  "........"
+ ],
+ "tutorial": [
+  {
+   "text": "Bir taşı yanındaki taşla yer değiştir ve aynı renkten 3 taşı yan yana getir!",
+   "swap": [
+    [
+     3,
+     4
+    ],
+    [
+     3,
+     5
+    ]
+   ],
+   "expect": "match"
+  },
+  {
+   "text": "Harika! 20 hamlede 12 yaprak topla. Hamlelerin üstte yazıyor."
+  }
+ ],
+ "pieces": [
+  "13030322",
+  "20312310",
+  "11230021",
+  "32213122",
+  "21022330",
+  "02211301",
+  "02013123",
+  "30221210"
+ ]
+}

@@ -1,0 +1,24 @@
+{
+ "name": "Kum saati",
+ "moves": 27,
+ "colors": [
+  "yildiz",
+  "kristal",
+  "ay",
+  "alev"
+ ],
+ "goals": {
+  "box": 10,
+  "shadow": 12
+ },
+ "board": [
+  "........",
+  ".C.CC.C.",
+  "x......x",
+  "xx.ss.xx",
+  "xx.ss.xx",
+  "x.ssss.x",
+  ".B.ss.B.",
+  "BBssssBB"
+ ]
+}

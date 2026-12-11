@@ -1,0 +1,25 @@
+{
+ "name": "Elmas ada",
+ "moves": 23,
+ "colors": [
+  "yildiz",
+  "kristal",
+  "yaprak",
+  "ay",
+  "alev"
+ ],
+ "goals": {
+  "kristal": 22,
+  "alev": 22
+ },
+ "board": [
+  "xx....xx",
+  "x......x",
+  "........",
+  "........",
+  "........",
+  "........",
+  "x......x",
+  "xx....xx"
+ ]
+}

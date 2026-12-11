@@ -1,0 +1,38 @@
+{
+ "name": "Zincirler",
+ "moves": 22,
+ "colors": [
+  "yildiz",
+  "kristal",
+  "ay",
+  "alev"
+ ],
+ "goals": {
+  "chain": 12
+ },
+ "board": [
+  "........",
+  "........",
+  ".z.zz.z.",
+  "........",
+  "z.z..z.z",
+  "........",
+  ".z.zz.z.",
+  "........"
+ ],
+ "tutorial": [
+  {
+   "text": "Zincirli taşlar yer değiştiremez. Onları eşleşmeye kat ya da güçlendiriciyle vur!",
+   "cells": [
+    [
+     1,
+     2
+    ],
+    [
+     6,
+     6
+    ]
+   ]
+  }
+ ]
+}

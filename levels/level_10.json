@@ -1,0 +1,38 @@
+{
+ "name": "Gölgeler",
+ "moves": 24,
+ "colors": [
+  "kristal",
+  "yaprak",
+  "ay",
+  "alev"
+ ],
+ "goals": {
+  "shadow": 24
+ },
+ "board": [
+  "........",
+  "........",
+  "........",
+  "........",
+  "........",
+  "ssssssss",
+  "ssssssss",
+  "ssssssss"
+ ],
+ "tutorial": [
+  {
+   "text": "Koyu kareler gölge. Üstlerinde eşleşme yap ya da güçlendirici patlat, ışık geri gelsin!",
+   "cells": [
+    [
+     0,
+     5
+    ],
+    [
+     7,
+     7
+    ]
+   ]
+  }
+ ]
+}

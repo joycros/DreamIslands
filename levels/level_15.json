@@ -1,0 +1,24 @@
+{
+ "name": "Batık gemi",
+ "moves": 26,
+ "colors": [
+  "yildiz",
+  "kristal",
+  "yaprak",
+  "ay"
+ ],
+ "goals": {
+  "chain": 8,
+  "box": 12
+ },
+ "board": [
+  "........",
+  "..zzzz..",
+  "........",
+  "BB....BB",
+  "CB....BC",
+  "........",
+  "..zzzz..",
+  "........"
+ ]
+}

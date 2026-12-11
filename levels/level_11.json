@@ -1,0 +1,24 @@
+{
+ "name": "Kayalık",
+ "moves": 25,
+ "colors": [
+  "yildiz",
+  "kristal",
+  "yaprak",
+  "ay",
+  "alev"
+ ],
+ "goals": {
+  "box": 16
+ },
+ "board": [
+  "........",
+  "........",
+  "..CCCC..",
+  "..C..C..",
+  "..C..C..",
+  "..CCCC..",
+  "........",
+  "........"
+ ]
+}

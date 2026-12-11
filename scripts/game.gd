@@ -1,0 +1,2155 @@
+extends Node2D
+## Dream Islands: Lantern Quest - bölüm oyunu.
+## Taşlar, güçlendiriciler (Roket, Bomba, Ateşböceği, Fener), birleşimler,
+## engeller (sandık, gölge, zincir), eğik düşme, öğretici ve otomatik test.
+
+const COLS := 8
+const ROWS := 8
+const CELL := 116.0
+const TILE_FILL := 0.88
+const SWAP_TIME := 0.14
+const CLEAR_TIME := 0.16
+const FALL_TICK := 0.06
+const HINT_DELAY := 5.0
+const BONUS_MAX := 12
+
+enum Sp { NONE, ROCKET_H, ROCKET_V, BOMB, FIREFLY, LANTERN }
+
+const COLOR_KEYS := ["yildiz", "kristal", "yaprak", "ay", "alev"]
+const TILE_COLORS := [Color("ffd23f"), Color("4fc3ff"), Color("6fd44a"), Color("b066ff"), Color("ff6a3d")]
+const GOLD := Color("f3c35b")
+const INVALID := Vector2i(-1, -1)
+const DIRS4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+const SP_NAMES := {"rocket": [Sp.ROCKET_H, Sp.ROCKET_V], "bomb": [Sp.BOMB], "firefly": [Sp.FIREFLY], "lantern": [Sp.LANTERN]}
+
+# Dokular
+var tex_tiles: Array[Texture2D] = []
+var tex_sp := {}
+var tex_box: Array[Texture2D] = []
+var tex_chain: Texture2D
+var tex_shadow: Texture2D
+var tex_touch: Texture2D
+var tex_check: Texture2D
+
+# Bölüm
+var level_num := 1
+var level := {}
+var palette: Array = []
+var goals := {}
+var goal_order: Array = []
+var moves_left := 0
+var score := 0
+
+# Tahta
+var valid := []
+var color := []
+var special := []
+var box := []
+var chain := []
+var shadow := []
+var piece_node := []
+var box_node := []
+var chain_node := []
+var spawner_y: Array = []
+var activation_queue: Array = []
+
+var board_origin := Vector2.ZERO
+var board_size := Vector2(COLS * CELL, ROWS * CELL)
+var busy := false
+var game_over := false
+var press_cell := INVALID
+var press_pos := Vector2.ZERO
+var dragged := false
+var selected := INVALID
+var idle_time := 0.0
+var hint_tween: Tween
+var hint_nodes: Array = []
+var stars: Array = []
+var fast_mode := false
+var test_mode := false
+var integrity_errors := 0
+
+# Öğretici
+var tut_steps: Array = []
+var tut_index := -1
+var tut_waiting := false
+var dim_rects: Array = []
+var hand: Sprite2D
+var hand_tween: Tween
+
+# Düğümler
+var board_clip: Control
+var pieces_root: Node2D
+var cover_root: Node2D
+var fx_root: Node2D
+var hud_root: Control
+var moves_label: Label
+var level_label: Label
+var toast_label: Label
+var goal_row: HBoxContainer
+var goal_labels := {}
+var goal_icons := {}
+var goal_checks := {}
+var bubble: PanelContainer
+var bubble_label: Label
+var end_overlay: Control
+
+
+func _ready() -> void:
+	randomize()
+	for n in COLOR_KEYS:
+		tex_tiles.append(load("res://assets/tiles/%s.png" % n))
+	tex_sp[Sp.ROCKET_H] = load("res://assets/specials/roket.png")
+	tex_sp[Sp.ROCKET_V] = tex_sp[Sp.ROCKET_H]
+	tex_sp[Sp.BOMB] = load("res://assets/specials/bomba.png")
+	tex_sp[Sp.FIREFLY] = load("res://assets/specials/atesbocegi.png")
+	tex_sp[Sp.LANTERN] = load("res://assets/specials/fener.png")
+	for i in 3:
+		tex_box.append(load("res://assets/obstacles/sandik%d.png" % (i + 1)))
+	tex_chain = load("res://assets/obstacles/zincir.png")
+	tex_shadow = load("res://assets/obstacles/golge.png")
+	tex_touch = load("res://assets/ui/dokunma.png")
+	tex_check = load("res://assets/ui/tamam.png")
+	for i in 80:
+		stars.append(Vector3(randf(), randf() * 0.9, randf_range(1.5, 4.0)))
+
+	board_clip = Control.new()
+	board_clip.clip_contents = true
+	board_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board_clip.size = board_size
+	add_child(board_clip)
+	pieces_root = Node2D.new()
+	board_clip.add_child(pieces_root)
+	cover_root = Node2D.new()
+	board_clip.add_child(cover_root)
+	fx_root = Node2D.new()
+	add_child(fx_root)
+	for i in 4:
+		var r := ColorRect.new()
+		r.color = Color(0.02, 0.0, 0.08, 0.72)
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r.visible = false
+		add_child(r)
+		dim_rects.append(r)
+	hand = Sprite2D.new()
+	hand.texture = tex_touch
+	hand.scale = Vector2(0.75, 0.75)
+	hand.visible = false
+	hand.z_index = 10
+	add_child(hand)
+
+	_build_hud()
+	get_viewport().size_changed.connect(_layout)
+	_layout()
+
+	var args := OS.get_cmdline_user_args()
+	if "--autotest" in args or Array(args).any(func(a): return a.begins_with("--balance")):
+		test_mode = true
+		_run_tests(args)
+	else:
+		start_level(Progress.current)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		go_menu()
+
+
+func go_menu() -> void:
+	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+
+
+# ================================================================ bölüm yükleme
+
+func _grid(v) -> Array:
+	var g := []
+	for x in COLS:
+		var col := []
+		col.resize(ROWS)
+		col.fill(v)
+		g.append(col)
+	return g
+
+
+func load_level_data(n: int) -> Dictionary:
+	var f := FileAccess.open("res://levels/level_%02d.json" % n, FileAccess.READ)
+	if f == null:
+		push_error("Bölüm bulunamadı: %d" % n)
+		return {}
+	return JSON.parse_string(f.get_as_text())
+
+
+func start_level(n: int, with_tutorial := true) -> void:
+	level_num = n
+	level = load_level_data(n)
+	game_over = false
+	busy = false
+	score = 0
+	selected = INVALID
+	press_cell = INVALID
+	activation_queue.clear()
+	stop_hint()
+	if end_overlay:
+		end_overlay.queue_free()
+		end_overlay = null
+	for root in [pieces_root, cover_root, fx_root]:
+		for ch in root.get_children():
+			ch.queue_free()
+
+	palette = []
+	for k in level.get("colors", COLOR_KEYS):
+		palette.append(COLOR_KEYS.find(k))
+	moves_left = int(level.get("moves", 20))
+	goals = {}
+	goal_order = []
+	for k in level.get("goals", {}).keys():
+		goals[k] = int(level["goals"][k])
+		goal_order.append(k)
+
+	valid = _grid(true)
+	color = _grid(-1)
+	special = _grid(Sp.NONE)
+	box = _grid(0)
+	chain = _grid(false)
+	shadow = _grid(0)
+	piece_node = _grid(null)
+	box_node = _grid(null)
+	chain_node = _grid(null)
+
+	var b: Array = level.get("board", [])
+	var fixed: Array = level.get("pieces", [])
+	for y in ROWS:
+		for x in COLS:
+			var ch := "."
+			if y < b.size() and x < b[y].length():
+				ch = b[y][x]
+			match ch:
+				"x": valid[x][y] = false
+				"B": box[x][y] = 1
+				"C": box[x][y] = 2
+				"D": box[x][y] = 3
+				"s": shadow[x][y] = 1
+				"S": shadow[x][y] = 2
+				"z": chain[x][y] = true
+				"r": special[x][y] = Sp.ROCKET_H
+				"R": special[x][y] = Sp.ROCKET_V
+				"b": special[x][y] = Sp.BOMB
+				"f": special[x][y] = Sp.FIREFLY
+				"L": special[x][y] = Sp.LANTERN
+			if y < fixed.size() and x < fixed[y].length() and fixed[y][x] in "01234":
+				color[x][y] = int(fixed[y][x])
+
+	spawner_y = []
+	for x in COLS:
+		var top := -1
+		for y in ROWS:
+			if valid[x][y]:
+				top = y
+				break
+		spawner_y.append(top)
+
+	_fill_random()
+	_build_board_nodes()
+	_build_goal_hud()
+	update_hud()
+	_layout()
+	queue_redraw()
+
+	tut_steps = level.get("tutorial", []) if with_tutorial else []
+	tut_index = -1
+	_hide_tutorial()
+	busy = true
+	await _intro_drop()
+	busy = false
+	if not tut_steps.is_empty() and not test_mode:
+		next_tutorial_step()
+	elif not test_mode and level.has("intro"):
+		show_toast(level["intro"], 1.6)
+
+
+func _fill_random() -> void:
+	var fixed := _grid(false)
+	for x in COLS:
+		for y in ROWS:
+			fixed[x][y] = color[x][y] >= 0
+	for attempt in 300:
+		for x in COLS:
+			for y in ROWS:
+				if fixed[x][y] or not valid[x][y] or box[x][y] > 0 or special[x][y] != Sp.NONE:
+					continue
+				color[x][y] = -1
+		for x in COLS:
+			for y in ROWS:
+				if fixed[x][y] or not valid[x][y] or box[x][y] > 0 or special[x][y] != Sp.NONE:
+					continue
+				var options: Array = palette.duplicate()
+				options.shuffle()
+				var picked: int = options[0]
+				for t in options:
+					color[x][y] = t
+					if not _makes_group_at(Vector2i(x, y)):
+						picked = t
+						break
+				color[x][y] = picked
+		if find_groups().is_empty() and not best_actions(1).is_empty():
+			return
+
+
+func _makes_group_at(c: Vector2i) -> bool:
+	var t: int = color[c.x][c.y]
+	var h := 1
+	var x := c.x - 1
+	while x >= 0 and is_matchable(Vector2i(x, c.y)) and color[x][c.y] == t:
+		h += 1
+		x -= 1
+	x = c.x + 1
+	while x < COLS and is_matchable(Vector2i(x, c.y)) and color[x][c.y] == t:
+		h += 1
+		x += 1
+	if h >= 3:
+		return true
+	var v := 1
+	var y := c.y - 1
+	while y >= 0 and is_matchable(Vector2i(c.x, y)) and color[c.x][y] == t:
+		v += 1
+		y -= 1
+	y = c.y + 1
+	while y < ROWS and is_matchable(Vector2i(c.x, y)) and color[c.x][y] == t:
+		v += 1
+		y += 1
+	if v >= 3:
+		return true
+	for dx in [-1, 0]:
+		for dy in [-1, 0]:
+			var o := c + Vector2i(dx, dy)
+			var sq := [o, o + Vector2i(1, 0), o + Vector2i(0, 1), o + Vector2i(1, 1)]
+			if sq.all(func(p): return in_bounds(p) and is_matchable(p) and color[p.x][p.y] == t):
+				return true
+	return false
+
+
+func _build_board_nodes() -> void:
+	for x in COLS:
+		for y in ROWS:
+			var c := Vector2i(x, y)
+			if has_piece(c):
+				piece_node[x][y] = _make_piece_node(c, cell_pos(c))
+			if box[x][y] > 0:
+				var s := Sprite2D.new()
+				s.texture = tex_box[box[x][y] - 1]
+				s.scale = _scale_for(s.texture, 0.98)
+				s.position = cell_pos(c)
+				cover_root.add_child(s)
+				box_node[x][y] = s
+			if chain[x][y]:
+				_add_chain_node(c)
+
+
+func _add_chain_node(c: Vector2i) -> void:
+	var s := Sprite2D.new()
+	s.texture = tex_chain
+	s.scale = _scale_for(tex_chain, 0.96)
+	s.position = cell_pos(c)
+	cover_root.add_child(s)
+	chain_node[c.x][c.y] = s
+
+
+func _intro_drop() -> void:
+	var wait := 0.0
+	for x in COLS:
+		for y in ROWS:
+			var n: Sprite2D = piece_node[x][y]
+			if n == null:
+				continue
+			var target := n.position
+			n.position = target - Vector2(0, ROWS * CELL)
+			var d := 0.03 * x + 0.035 * (ROWS - y)
+			var tw := n.create_tween()
+			tw.tween_interval(d)
+			tw.tween_property(n, "position", target, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			wait = maxf(wait, d + 0.42)
+	await _wait(wait)
+
+
+# ================================================================ yardımcılar
+
+func _wait(t: float) -> void:
+	if t <= 0.0:
+		return
+	await get_tree().create_timer(t).timeout
+
+
+func in_bounds(c: Vector2i) -> bool:
+	return c.x >= 0 and c.y >= 0 and c.x < COLS and c.y < ROWS
+
+
+func is_cell(c: Vector2i) -> bool:
+	return in_bounds(c) and valid[c.x][c.y]
+
+
+func has_piece(c: Vector2i) -> bool:
+	return is_cell(c) and box[c.x][c.y] == 0 and (color[c.x][c.y] >= 0 or special[c.x][c.y] != Sp.NONE)
+
+
+func is_matchable(c: Vector2i) -> bool:
+	return has_piece(c) and special[c.x][c.y] == Sp.NONE and color[c.x][c.y] >= 0
+
+
+func is_movable(c: Vector2i) -> bool:
+	return has_piece(c) and not chain[c.x][c.y]
+
+
+func is_empty_slot(c: Vector2i) -> bool:
+	return is_cell(c) and box[c.x][c.y] == 0 and color[c.x][c.y] < 0 and special[c.x][c.y] == Sp.NONE
+
+
+func cell_pos(c: Vector2i) -> Vector2:
+	return Vector2(c.x * CELL + CELL * 0.5, c.y * CELL + CELL * 0.5)
+
+
+func global_cell_pos(c: Vector2i) -> Vector2:
+	return board_origin + cell_pos(c)
+
+
+func pos_to_cell(p: Vector2) -> Vector2i:
+	var l := p - board_origin
+	if l.x < 0 or l.y < 0 or l.x >= board_size.x or l.y >= board_size.y:
+		return INVALID
+	return Vector2i(int(l.x / CELL), int(l.y / CELL))
+
+
+func _scale_for(t: Texture2D, fill := TILE_FILL) -> Vector2:
+	var s := CELL * fill / float(t.get_width())
+	return Vector2(s, s)
+
+
+func base_scale() -> Vector2:
+	return _scale_for(tex_tiles[0])
+
+
+func _make_piece_node(c: Vector2i, at: Vector2) -> Sprite2D:
+	var s := Sprite2D.new()
+	_style_piece(s, color[c.x][c.y], special[c.x][c.y])
+	s.position = at
+	pieces_root.add_child(s)
+	return s
+
+
+func _style_piece(s: Sprite2D, col: int, sp: int) -> void:
+	s.rotation = 0.0
+	s.modulate = Color.WHITE
+	if sp == Sp.NONE:
+		s.texture = tex_tiles[col]
+	else:
+		s.texture = tex_sp[sp]
+		if sp == Sp.ROCKET_V:
+			s.rotation = -PI / 2
+	s.scale = base_scale()
+
+
+func sp_kind_name(sp: int) -> String:
+	for k in SP_NAMES.keys():
+		if sp in SP_NAMES[k]:
+			return k
+	return ""
+
+
+# ================================================================ eşleşme
+
+func find_groups() -> Array:
+	var marked := {}
+	for y in ROWS:
+		var x := 0
+		while x < COLS:
+			var c := Vector2i(x, y)
+			if not is_matchable(c):
+				x += 1
+				continue
+			var t: int = color[x][y]
+			var e := x
+			while e + 1 < COLS and is_matchable(Vector2i(e + 1, y)) and color[e + 1][y] == t:
+				e += 1
+			if e - x + 1 >= 3:
+				for i in range(x, e + 1):
+					marked[Vector2i(i, y)] = true
+			x = e + 1
+	for x in COLS:
+		var y := 0
+		while y < ROWS:
+			var c := Vector2i(x, y)
+			if not is_matchable(c):
+				y += 1
+				continue
+			var t: int = color[x][y]
+			var e := y
+			while e + 1 < ROWS and is_matchable(Vector2i(x, e + 1)) and color[x][e + 1] == t:
+				e += 1
+			if e - y + 1 >= 3:
+				for i in range(y, e + 1):
+					marked[Vector2i(x, i)] = true
+			y = e + 1
+	for x in COLS - 1:
+		for y in ROWS - 1:
+			var a := Vector2i(x, y)
+			if not is_matchable(a):
+				continue
+			var t: int = color[x][y]
+			var sq := [a, Vector2i(x + 1, y), Vector2i(x, y + 1), Vector2i(x + 1, y + 1)]
+			if sq.all(func(p): return is_matchable(p) and color[p.x][p.y] == t):
+				for p in sq:
+					marked[p] = true
+
+	var seen := {}
+	var groups := []
+	for c in marked.keys():
+		if seen.has(c):
+			continue
+		var t: int = color[c.x][c.y]
+		var comp := []
+		var stack := [c]
+		seen[c] = true
+		while not stack.is_empty():
+			var p: Vector2i = stack.pop_back()
+			comp.append(p)
+			for d in DIRS4:
+				var n: Vector2i = p + d
+				if marked.has(n) and not seen.has(n) and color[n.x][n.y] == t:
+					seen[n] = true
+					stack.append(n)
+		groups.append({"cells": comp, "color": t, "sp": _group_special(comp)})
+	return groups
+
+
+func _group_special(comp: Array) -> int:
+	var cs := {}
+	for c in comp:
+		cs[c] = true
+	var max_h := 0
+	var max_v := 0
+	var square := false
+	for c in comp:
+		if not cs.has(c - Vector2i(1, 0)):
+			var n := 0
+			var p: Vector2i = c
+			while cs.has(p):
+				n += 1
+				p.x += 1
+			max_h = maxi(max_h, n)
+		if not cs.has(c - Vector2i(0, 1)):
+			var n := 0
+			var p: Vector2i = c
+			while cs.has(p):
+				n += 1
+				p.y += 1
+			max_v = maxi(max_v, n)
+		if cs.has(c + Vector2i(1, 0)) and cs.has(c + Vector2i(0, 1)) and cs.has(c + Vector2i(1, 1)):
+			square = true
+	if max_h >= 5 or max_v >= 5:
+		return Sp.LANTERN
+	if max_h >= 3 and max_v >= 3:
+		return Sp.BOMB
+	if max_h >= 4:
+		return Sp.ROCKET_H
+	if max_v >= 4:
+		return Sp.ROCKET_V
+	if square:
+		return Sp.FIREFLY
+	return Sp.NONE
+
+
+func _swap_data(a: Vector2i, b: Vector2i) -> void:
+	for arr in [color, special, piece_node]:
+		var t = arr[a.x][a.y]
+		arr[a.x][a.y] = arr[b.x][b.y]
+		arr[b.x][b.y] = t
+
+
+## En iyi hamleleri puanlayıp döndürür. İpucu, karıştırma kontrolü ve test botu kullanır.
+func best_actions(limit := 999) -> Array:
+	var res := []
+	var goal_colors := {}
+	for k in goals.keys():
+		if goals[k] > 0 and k in COLOR_KEYS:
+			goal_colors[COLOR_KEYS.find(k)] = true
+	for x in COLS:
+		for y in ROWS:
+			var a := Vector2i(x, y)
+			if not is_movable(a):
+				continue
+			if special[x][y] != Sp.NONE:
+				res.append({"kind": "tap", "a": a, "score": 6 + _sp_value(special[x][y])})
+			for d in [Vector2i(1, 0), Vector2i(0, 1)]:
+				var b: Vector2i = a + d
+				if not is_movable(b):
+					continue
+				var spa: int = special[a.x][a.y]
+				var spb: int = special[b.x][b.y]
+				if spa != Sp.NONE or spb != Sp.NONE:
+					var sv := _sp_value(spa) + _sp_value(spb) + (25.0 if spa != Sp.NONE and spb != Sp.NONE else 0.0)
+					res.append({"kind": "swap", "a": a, "b": b, "score": sv + 8.0})
+					continue
+				if color[a.x][a.y] == color[b.x][b.y]:
+					continue
+				_swap_data(a, b)
+				var groups := find_groups()
+				var s := 0.0
+				for g in groups:
+					s += g["cells"].size()
+					s += _sp_value(g["sp"])
+					if goal_colors.has(g["color"]):
+						s += 3.0 * g["cells"].size()
+					for c in g["cells"]:
+						s += 2.5 * _obstacle_value(c)
+						for dd in DIRS4:
+							var n: Vector2i = c + dd
+							if is_cell(n) and box[n.x][n.y] > 0 and goals.get("box", 0) > 0:
+								s += 3.0
+				_swap_data(a, b)
+				if not groups.is_empty():
+					res.append({"kind": "swap", "a": a, "b": b, "score": s + randf() * 0.5})
+	res.sort_custom(func(p, q): return p["score"] > q["score"])
+	if res.size() > limit:
+		res.resize(limit)
+	return res
+
+
+func _sp_value(sp: int) -> float:
+	match sp:
+		Sp.ROCKET_H, Sp.ROCKET_V: return 10.0
+		Sp.FIREFLY: return 9.0
+		Sp.BOMB: return 14.0
+		Sp.LANTERN: return 22.0
+	return 0.0
+
+
+func _obstacle_value(c: Vector2i) -> float:
+	var v := 0.0
+	if shadow[c.x][c.y] > 0 and goals.get("shadow", 0) > 0:
+		v += 1.0
+	if chain[c.x][c.y] and goals.get("chain", 0) > 0:
+		v += 1.0
+	return v
+
+
+func has_valid_swap() -> bool:
+	for a_ in best_actions():
+		if a_["kind"] == "swap" or a_["kind"] == "tap":
+			return true
+	return false
+
+
+# ================================================================ dokunma
+
+func _unhandled_input(event: InputEvent) -> void:
+	if test_mode:
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if tut_waiting and _tut_step().get("swap") == null and _tut_step().get("tap") == null:
+				next_tutorial_step()
+				return
+			press_cell = pos_to_cell(event.position)
+			press_pos = event.position
+			dragged = false
+			reset_idle()
+		else:
+			if not dragged and press_cell != INVALID and press_cell == pos_to_cell(event.position):
+				_handle_tap(press_cell)
+			press_cell = INVALID
+	elif event is InputEventScreenDrag:
+		if press_cell == INVALID or dragged:
+			return
+		var d: Vector2 = event.position - press_pos
+		if d.length() > CELL * 0.3:
+			dragged = true
+			var dir := Vector2i(int(signf(d.x)), 0) if absf(d.x) > absf(d.y) else Vector2i(0, int(signf(d.y)))
+			clear_selection()
+			player_swap(press_cell, press_cell + dir)
+
+
+func _handle_tap(c: Vector2i) -> void:
+	if busy or game_over:
+		return
+	if not is_movable(c):
+		clear_selection()
+		return
+	if special[c.x][c.y] != Sp.NONE and selected == INVALID:
+		player_tap(c)
+		return
+	if selected == INVALID:
+		select_cell(c)
+	elif selected == c:
+		clear_selection()
+	elif absi(selected.x - c.x) + absi(selected.y - c.y) == 1:
+		var a := selected
+		clear_selection()
+		player_swap(a, c)
+	else:
+		clear_selection()
+		select_cell(c)
+
+
+func select_cell(c: Vector2i) -> void:
+	if tut_waiting and not _tut_allows_cell(c):
+		return
+	selected = c
+	var s: Sprite2D = piece_node[c.x][c.y]
+	if s:
+		var tw := s.create_tween().set_parallel()
+		tw.tween_property(s, "scale", base_scale() * 1.14, 0.12)
+		tw.tween_property(s, "modulate", Color(1.3, 1.3, 1.3), 0.12)
+
+
+func clear_selection() -> void:
+	if selected != INVALID:
+		var s = piece_node[selected.x][selected.y]
+		if is_instance_valid(s):
+			var tw: Tween = s.create_tween().set_parallel()
+			tw.tween_property(s, "scale", base_scale(), 0.1)
+			tw.tween_property(s, "modulate", Color.WHITE, 0.1)
+	selected = INVALID
+
+
+# ================================================================ hamleler
+
+func player_swap(a: Vector2i, b: Vector2i) -> void:
+	if busy or game_over or not is_movable(a) or not is_movable(b):
+		return
+	if tut_waiting and not _tut_allows_swap(a, b):
+		return
+	await do_swap(a, b)
+
+
+func player_tap(c: Vector2i) -> void:
+	if busy or game_over or not is_movable(c) or special[c.x][c.y] == Sp.NONE:
+		return
+	if tut_waiting and not _tut_allows_tap(c):
+		return
+	await do_tap(c)
+
+
+func do_tap(c: Vector2i) -> void:
+	busy = true
+	stop_hint()
+	_hide_tutorial_overlay()
+	moves_left -= 1
+	update_hud()
+	_trigger_special(c, {})
+	await settle([])
+	await _after_turn()
+
+
+func do_swap(a: Vector2i, b: Vector2i) -> void:
+	busy = true
+	stop_hint()
+	var spa: int = special[a.x][a.y]
+	var spb: int = special[b.x][b.y]
+	if spa != Sp.NONE and spb != Sp.NONE:
+		_hide_tutorial_overlay()
+		moves_left -= 1
+		update_hud()
+		await _combo(a, b)
+		await settle([])
+		await _after_turn()
+		return
+	_swap_data(a, b)
+	await _animate_swap(a, b)
+	if spa != Sp.NONE or spb != Sp.NONE:
+		_hide_tutorial_overlay()
+		moves_left -= 1
+		update_hud()
+		# Özel taş yeni yerinde patlar. Fener, yer değiştirdiği taşın rengini toplar.
+		var sp_cell := b if spa != Sp.NONE else a
+		var other := a if spa != Sp.NONE else b
+		var extra := {}
+		if special[sp_cell.x][sp_cell.y] == Sp.LANTERN:
+			extra["color"] = color[other.x][other.y]
+		_trigger_special(sp_cell, extra)
+		await settle([a, b])
+		await _after_turn()
+		return
+	if find_groups().is_empty():
+		_swap_data(a, b)
+		await _animate_swap(a, b)
+		busy = false
+		return
+	_hide_tutorial_overlay()
+	moves_left -= 1
+	update_hud()
+	await settle([a, b])
+	await _after_turn()
+
+
+func _animate_swap(a: Vector2i, b: Vector2i) -> void:
+	var tw := create_tween().set_parallel()
+	for c in [a, b]:
+		var s: Sprite2D = piece_node[c.x][c.y]
+		if s == null:
+			continue
+		s.scale = base_scale()
+		s.modulate = Color.WHITE
+		tw.tween_property(s, "position", cell_pos(c), SWAP_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await tw.finished
+
+
+func _after_turn() -> void:
+	busy = false
+	reset_idle()
+	if test_mode:
+		integrity_errors += _verify_board()
+	if tut_waiting:
+		tut_waiting = false
+		next_tutorial_step()
+	await check_end()
+
+
+## Tahta durulana kadar: patlamalar, düşme, eşleşmeler.
+func settle(preferred: Array) -> void:
+	var combo := 0
+	while true:
+		await run_activations()
+		await apply_gravity()
+		var groups := find_groups()
+		if groups.is_empty():
+			if activation_queue.is_empty():
+				break
+			continue
+		combo += 1
+		await clear_groups(groups, preferred, combo)
+		preferred = []
+	if combo >= 3 and not test_mode:
+		show_toast(["Harika!", "Süper!", "Muhteşem!"][mini(combo - 3, 2)])
+	if not _all_goals_done() and best_actions(1).is_empty():
+		await shuffle_board()
+
+
+func clear_groups(groups: Array, preferred: Array, combo: int) -> void:
+	var hit_boxes := {}
+	var new_specials := []
+	for g in groups:
+		var cells: Array = g["cells"]
+		var place := INVALID
+		if g["sp"] != Sp.NONE:
+			for p in preferred:
+				if p in cells and not chain[p.x][p.y]:
+					place = p
+					break
+			if place == INVALID:
+				place = _central_cell(cells)
+			if place != INVALID:
+				new_specials.append([place, g["sp"]])
+		for c in cells:
+			if chain[c.x][c.y]:
+				break_chain(c)
+			else:
+				clear_piece(c, combo, place if place != INVALID else INVALID)
+			for d in DIRS4:
+				var n: Vector2i = c + d
+				if is_cell(n) and box[n.x][n.y] > 0:
+					hit_boxes[n] = true
+	for bc in hit_boxes.keys():
+		damage_box(bc)
+	await _wait(CLEAR_TIME)
+	for ns in new_specials:
+		var c: Vector2i = ns[0]
+		if not is_empty_slot(c):
+			continue
+		color[c.x][c.y] = -1
+		special[c.x][c.y] = ns[1]
+		var n := _make_piece_node(c, cell_pos(c))
+		n.scale = Vector2.ZERO
+		var tw := n.create_tween()
+		tw.tween_property(n, "scale", base_scale() * 1.2, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(n, "scale", base_scale(), 0.08)
+		piece_node[c.x][c.y] = n
+	if not new_specials.is_empty():
+		await _wait(0.18)
+
+
+func _central_cell(cells: Array) -> Vector2i:
+	var avg := Vector2.ZERO
+	for c in cells:
+		avg += Vector2(c)
+	avg /= cells.size()
+	var best := INVALID
+	var bd := INF
+	for c in cells:
+		if chain[c.x][c.y]:
+			continue
+		var d := Vector2(c).distance_squared_to(avg)
+		if d < bd:
+			bd = d
+			best = c
+	return best
+
+
+# ================================================================ temizleme ve hasar
+
+func clear_piece(c: Vector2i, combo := 1, merge_to := INVALID) -> void:
+	var col: int = color[c.x][c.y]
+	var n: Sprite2D = piece_node[c.x][c.y]
+	if col >= 0:
+		goal_hit(COLOR_KEYS[col], global_cell_pos(c), tex_tiles[col])
+		score += 10 * combo
+		if not fast_mode:
+			spawn_burst(cell_pos(c), TILE_COLORS[col])
+	color[c.x][c.y] = -1
+	special[c.x][c.y] = Sp.NONE
+	piece_node[c.x][c.y] = null
+	decrease_shadow(c)
+	if n:
+		var tw := n.create_tween()
+		if merge_to != INVALID and merge_to != c:
+			tw.tween_property(n, "position", cell_pos(merge_to), CLEAR_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.parallel().tween_property(n, "scale", base_scale() * 0.6, CLEAR_TIME)
+		else:
+			tw.tween_property(n, "scale", base_scale() * 1.2, CLEAR_TIME * 0.35)
+			tw.tween_property(n, "scale", Vector2.ZERO, CLEAR_TIME * 0.65).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		tw.tween_callback(n.queue_free)
+
+
+func decrease_shadow(c: Vector2i) -> void:
+	if shadow[c.x][c.y] <= 0:
+		return
+	shadow[c.x][c.y] -= 1
+	if shadow[c.x][c.y] == 0:
+		goal_hit("shadow", global_cell_pos(c), tex_shadow)
+	if not fast_mode:
+		spawn_burst(cell_pos(c), Color("b9a4ff"), 8)
+	queue_redraw()
+
+
+func break_chain(c: Vector2i) -> void:
+	if not chain[c.x][c.y]:
+		return
+	chain[c.x][c.y] = false
+	var n: Sprite2D = chain_node[c.x][c.y]
+	chain_node[c.x][c.y] = null
+	goal_hit("chain", global_cell_pos(c), tex_chain)
+	if n:
+		var tw := n.create_tween().set_parallel()
+		tw.tween_property(n, "scale", n.scale * 1.3, 0.18)
+		tw.tween_property(n, "modulate:a", 0.0, 0.18)
+		tw.chain().tween_callback(n.queue_free)
+	if not fast_mode:
+		spawn_burst(cell_pos(c), Color("d0d4e4"), 10)
+
+
+func damage_box(c: Vector2i) -> void:
+	if box[c.x][c.y] <= 0:
+		return
+	box[c.x][c.y] -= 1
+	var n: Sprite2D = box_node[c.x][c.y]
+	if not fast_mode:
+		spawn_burst(cell_pos(c), Color("c8874a"), 10)
+	if box[c.x][c.y] == 0:
+		box_node[c.x][c.y] = null
+		goal_hit("box", global_cell_pos(c), tex_box[0])
+		if n:
+			var tw := n.create_tween()
+			tw.tween_property(n, "scale", n.scale * 1.15, 0.06)
+			tw.tween_property(n, "scale", Vector2.ZERO, 0.14)
+			tw.tween_callback(n.queue_free)
+	elif n:
+		n.texture = tex_box[box[c.x][c.y] - 1]
+		var tw := n.create_tween()
+		var s0 := n.scale
+		tw.tween_property(n, "scale", s0 * 0.88, 0.06)
+		tw.tween_property(n, "scale", s0, 0.1)
+
+
+## Bir hücreye güçlendirici darbesi.
+func hit_cell(c: Vector2i) -> void:
+	if not is_cell(c):
+		return
+	if box[c.x][c.y] > 0:
+		damage_box(c)
+		return
+	if chain[c.x][c.y]:
+		break_chain(c)
+		return
+	if special[c.x][c.y] != Sp.NONE:
+		_trigger_special(c, {})
+		return
+	if color[c.x][c.y] >= 0:
+		clear_piece(c)
+		return
+	decrease_shadow(c)
+
+
+## Özel taşı tahtadan alıp patlama kuyruğuna ekler.
+func _trigger_special(c: Vector2i, extra: Dictionary) -> void:
+	var sp: int = special[c.x][c.y]
+	if sp == Sp.NONE:
+		return
+	var n: Sprite2D = piece_node[c.x][c.y]
+	special[c.x][c.y] = Sp.NONE
+	color[c.x][c.y] = -1
+	piece_node[c.x][c.y] = null
+	decrease_shadow(c)
+	if n:
+		var tw := n.create_tween()
+		tw.tween_property(n, "scale", base_scale() * 1.35, 0.08)
+		tw.tween_property(n, "modulate:a", 0.0, 0.08)
+		tw.tween_callback(n.queue_free)
+	var a := {"cell": c, "sp": sp}
+	a.merge(extra)
+	activation_queue.append(a)
+
+
+func run_activations() -> void:
+	while not activation_queue.is_empty():
+		var a: Dictionary = activation_queue.pop_front()
+		await _activate(a)
+
+
+func _activate(a: Dictionary) -> void:
+	var c: Vector2i = a["cell"]
+	match a.get("kind", ""):
+		"cross":
+			_fx_rocket(c, true)
+			_fx_rocket(c, false)
+			_hit_line(c, true)
+			_hit_line(c, false)
+			await _wait(0.22)
+			return
+		"rocket_bomb":
+			for o in [-1, 0, 1]:
+				_fx_rocket(c + Vector2i(0, o), true)
+				_fx_rocket(c + Vector2i(o, 0), false)
+				_hit_line(c + Vector2i(0, o), true)
+				_hit_line(c + Vector2i(o, 0), false)
+			await _wait(0.26)
+			return
+		"big_bomb":
+			_fx_ring(c, 3.5)
+			_hit_area(c, 3)
+			await _wait(0.3)
+			return
+		"triple_firefly":
+			_hit_neighbors(c)
+			var targets := _firefly_targets(3)
+			for t in targets:
+				_fly_firefly(c, t, a.get("carry", Sp.NONE))
+			await _wait(0.5)
+			return
+		"lantern_all":
+			for x in COLS:
+				for y in ROWS:
+					_fx_beam(c, Vector2i(x, y))
+			await _wait(0.25)
+			for x in COLS:
+				for y in ROWS:
+					hit_cell(Vector2i(x, y))
+			await _wait(0.2)
+			return
+		"lantern_convert":
+			await _lantern_convert(c, a["into"])
+			return
+	match a["sp"]:
+		Sp.ROCKET_H, Sp.ROCKET_V:
+			var horiz: bool = a["sp"] == Sp.ROCKET_H
+			_fx_rocket(c, horiz)
+			_hit_line(c, horiz)
+			await _wait(0.2)
+		Sp.BOMB:
+			_fx_ring(c, 2.5)
+			_hit_area(c, 2)
+			await _wait(0.24)
+		Sp.FIREFLY:
+			_hit_neighbors(c)
+			var t := _firefly_targets(1)
+			if not t.is_empty():
+				await _fly_firefly(c, t[0], a.get("carry", Sp.NONE))
+		Sp.LANTERN:
+			var col: int = a.get("color", -1)
+			if col < 0:
+				col = _most_common_color()
+			var cells := []
+			for x in COLS:
+				for y in ROWS:
+					var p := Vector2i(x, y)
+					if is_matchable(p) and color[x][y] == col:
+						cells.append(p)
+			for p in cells:
+				_fx_beam(c, p)
+			await _wait(0.22)
+			for p in cells:
+				hit_cell(p)
+			await _wait(0.15)
+
+
+func _hit_line(c: Vector2i, horiz: bool) -> void:
+	if horiz:
+		if c.y < 0 or c.y >= ROWS:
+			return
+		for x in COLS:
+			if x != c.x:
+				hit_cell(Vector2i(x, c.y))
+	else:
+		if c.x < 0 or c.x >= COLS:
+			return
+		for y in ROWS:
+			if y != c.y:
+				hit_cell(Vector2i(c.x, y))
+
+
+func _hit_area(c: Vector2i, r: int) -> void:
+	for dx in range(-r, r + 1):
+		for dy in range(-r, r + 1):
+			if dx != 0 or dy != 0:
+				hit_cell(c + Vector2i(dx, dy))
+
+
+func _hit_neighbors(c: Vector2i) -> void:
+	for d in DIRS4:
+		hit_cell(c + d)
+
+
+func _most_common_color() -> int:
+	var counts := {}
+	for x in COLS:
+		for y in ROWS:
+			if is_matchable(Vector2i(x, y)):
+				counts[color[x][y]] = counts.get(color[x][y], 0) + 1
+	var best: int = palette[0] if not palette.is_empty() else 0
+	var bn := -1
+	for k in counts.keys():
+		if counts[k] > bn:
+			bn = counts[k]
+			best = k
+	return best
+
+
+func _firefly_targets(n: int) -> Array:
+	var scored := []
+	for x in COLS:
+		for y in ROWS:
+			var p := Vector2i(x, y)
+			if not is_cell(p):
+				continue
+			var s := 0.0
+			if box[x][y] > 0:
+				s = 6.0 if goals.get("box", 0) > 0 else 0.5
+			elif chain[x][y]:
+				s = 6.0 if goals.get("chain", 0) > 0 else 1.0
+			elif shadow[x][y] > 0 and goals.get("shadow", 0) > 0:
+				s = 5.0
+			elif is_matchable(p):
+				s = 3.0 if goals.get(COLOR_KEYS[color[x][y]], 0) > 0 else 1.0
+			if s > 0.0:
+				scored.append([s + randf(), p])
+	scored.sort_custom(func(a, b): return a[0] > b[0])
+	var res := []
+	for i in mini(n, scored.size()):
+		res.append(scored[i][1])
+	return res
+
+
+func _fly_firefly(from: Vector2i, to: Vector2i, carry: int) -> void:
+	var s := Sprite2D.new()
+	s.texture = tex_sp[Sp.FIREFLY]
+	s.scale = base_scale()
+	s.z_index = 5
+	fx_root.add_child(s)
+	var p0 := cell_pos(from)
+	var p2 := cell_pos(to)
+	var p1 := (p0 + p2) * 0.5 + Vector2(randf_range(-200, 200), -260)
+	var dur := 0.12 if fast_mode else 0.42
+	var tw := s.create_tween()
+	tw.tween_method(func(t: float): s.position = p0.lerp(p1, t).lerp(p1.lerp(p2, t), t), 0.0, 1.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(s.queue_free)
+	await tw.finished
+	if carry != Sp.NONE:
+		activation_queue.append({"cell": to, "sp": carry})
+	else:
+		hit_cell(to)
+
+
+func _lantern_convert(c: Vector2i, into: int) -> void:
+	var col := _most_common_color()
+	var cells := []
+	for x in COLS:
+		for y in ROWS:
+			var p := Vector2i(x, y)
+			if is_matchable(p) and color[x][y] == col and not chain[x][y]:
+				cells.append(p)
+	for p in cells:
+		_fx_beam(c, p)
+	await _wait(0.2)
+	for p in cells:
+		var sp := into
+		if into == Sp.ROCKET_H:
+			sp = Sp.ROCKET_H if randf() < 0.5 else Sp.ROCKET_V
+		color[p.x][p.y] = -1
+		special[p.x][p.y] = sp
+		if piece_node[p.x][p.y]:
+			_style_piece(piece_node[p.x][p.y], -1, sp)
+	await _wait(0.3)
+	for p in cells:
+		if special[p.x][p.y] != Sp.NONE:
+			_trigger_special(p, {})
+
+
+## İki güçlendirici birbirine kaydırılınca.
+func _combo(a: Vector2i, b: Vector2i) -> void:
+	var spa: int = special[a.x][a.y]
+	var spb: int = special[b.x][b.y]
+	var na: Sprite2D = piece_node[a.x][a.y]
+	if na:
+		var tw := na.create_tween()
+		tw.tween_property(na, "position", cell_pos(b), SWAP_TIME)
+		await tw.finished
+	# İkisini de tahtadan al.
+	for c in [a, b]:
+		var n: Sprite2D = piece_node[c.x][c.y]
+		special[c.x][c.y] = Sp.NONE
+		color[c.x][c.y] = -1
+		piece_node[c.x][c.y] = null
+		decrease_shadow(c)
+		if n:
+			n.queue_free()
+	var kinds := [sp_kind_name(spa), sp_kind_name(spb)]
+	kinds.sort()
+	var k: String = kinds[0] + "+" + kinds[1]
+	if not test_mode:
+		show_toast("Süper birleşim!", 0.8)
+	match k:
+		"rocket+rocket":
+			activation_queue.append({"cell": b, "sp": Sp.NONE, "kind": "cross"})
+		"bomb+rocket":
+			activation_queue.append({"cell": b, "sp": Sp.NONE, "kind": "rocket_bomb"})
+		"bomb+bomb":
+			activation_queue.append({"cell": b, "sp": Sp.NONE, "kind": "big_bomb"})
+		"firefly+firefly":
+			activation_queue.append({"cell": b, "sp": Sp.NONE, "kind": "triple_firefly"})
+		"firefly+rocket", "bomb+firefly":
+			var carry := spa if spa != Sp.FIREFLY else spb
+			activation_queue.append({"cell": b, "sp": Sp.FIREFLY, "carry": carry})
+		"lantern+lantern":
+			activation_queue.append({"cell": b, "sp": Sp.NONE, "kind": "lantern_all"})
+		_:
+			var other := spa if spa != Sp.LANTERN else spb
+			var into := other
+			if other == Sp.ROCKET_V:
+				into = Sp.ROCKET_H
+			activation_queue.append({"cell": b, "sp": Sp.NONE, "kind": "lantern_convert", "into": into})
+
+
+# ================================================================ düşme
+
+func _column_fed(c: Vector2i) -> bool:
+	var y := c.y
+	while true:
+		if y == spawner_y[c.x]:
+			return true
+		var up := Vector2i(c.x, y - 1)
+		if not is_cell(up) or box[up.x][up.y] > 0 or (has_piece(up) and chain[up.x][up.y]):
+			return false
+		if is_movable(up):
+			return true
+		y -= 1
+	return false
+
+
+func apply_gravity() -> void:
+	while true:
+		var moved := {}
+		var moves := []
+		for y in range(ROWS - 1, -1, -1):
+			for x in COLS:
+				var c := Vector2i(x, y)
+				if not is_empty_slot(c):
+					continue
+				var up := Vector2i(x, y - 1)
+				if is_movable(up) and not moved.has(up):
+					_move_piece(up, c)
+					moved[c] = true
+					moves.append(c)
+			for x in COLS:
+				var c := Vector2i(x, y)
+				if not is_empty_slot(c) or _column_fed(c):
+					continue
+				for dx in [-1, 1]:
+					var src := Vector2i(x + dx, y - 1)
+					if is_movable(src) and not moved.has(src):
+						_move_piece(src, c)
+						moved[c] = true
+						moves.append(c)
+						break
+		for x in COLS:
+			var sy: int = spawner_y[x]
+			if sy < 0:
+				continue
+			var s := Vector2i(x, sy)
+			if is_empty_slot(s):
+				color[x][sy] = palette.pick_random()
+				special[x][sy] = Sp.NONE
+				piece_node[x][sy] = _make_piece_node(s, cell_pos(s) - Vector2(0, CELL))
+				moves.append(s)
+		if moves.is_empty():
+			break
+		var tick := 0.016 if fast_mode else FALL_TICK
+		for c in moves:
+			var n: Sprite2D = piece_node[c.x][c.y]
+			if n:
+				var tw := n.create_tween()
+				tw.tween_property(n, "position", cell_pos(c), tick)
+		await _wait(tick)
+
+
+func _could_fill(c: Vector2i) -> bool:
+	if not is_empty_slot(c):
+		return false
+	if _column_fed(c):
+		return true
+	for dx in [-1, 1]:
+		if is_movable(Vector2i(c.x + dx, c.y - 1)):
+			return true
+	return false
+
+
+func _move_piece(from: Vector2i, to: Vector2i) -> void:
+	color[to.x][to.y] = color[from.x][from.y]
+	special[to.x][to.y] = special[from.x][from.y]
+	piece_node[to.x][to.y] = piece_node[from.x][from.y]
+	color[from.x][from.y] = -1
+	special[from.x][from.y] = Sp.NONE
+	piece_node[from.x][from.y] = null
+
+
+func shuffle_board() -> void:
+	if not test_mode:
+		show_toast("Karıştırılıyor", 0.9)
+	var cells := []
+	var cols := []
+	for x in COLS:
+		for y in ROWS:
+			var c := Vector2i(x, y)
+			if is_matchable(c) and not chain[x][y]:
+				cells.append(c)
+				cols.append(color[x][y])
+	var tw := create_tween().set_parallel()
+	for c in cells:
+		tw.tween_property(piece_node[c.x][c.y], "scale", Vector2.ZERO, 0.18)
+	await tw.finished
+	var ok := false
+	for attempt in 300:
+		cols.shuffle()
+		for i in cells.size():
+			color[cells[i].x][cells[i].y] = cols[i]
+		if find_groups().is_empty() and not best_actions(1).is_empty():
+			ok = true
+			break
+	if not ok:
+		for c in cells:
+			color[c.x][c.y] = palette.pick_random()
+	var tw2 := create_tween().set_parallel()
+	for c in cells:
+		var n: Sprite2D = piece_node[c.x][c.y]
+		_style_piece(n, color[c.x][c.y], Sp.NONE)
+		n.scale = Vector2.ZERO
+		tw2.tween_property(n, "scale", base_scale(), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await tw2.finished
+	if not ok:
+		await settle([])
+
+
+# ================================================================ hedefler ve bitiş
+
+func goal_hit(key: String, from_global: Vector2, tex: Texture2D) -> void:
+	if not goals.has(key) or goals[key] <= 0:
+		return
+	goals[key] -= 1
+	if fast_mode or not goal_icons.has(key):
+		update_hud()
+		return
+	var icon: Control = goal_icons[key]
+	var target := icon.get_global_rect().get_center()
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.scale = _scale_for(tex, 0.7)
+	s.position = from_global
+	s.z_index = 20
+	add_child(s)
+	var tw := s.create_tween()
+	tw.tween_property(s, "position", target, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(s, "scale", _scale_for(tex, 0.5), 0.45)
+	tw.tween_callback(func():
+		s.queue_free()
+		update_hud()
+		_pop(icon))
+
+
+func _all_goals_done() -> bool:
+	for k in goals.keys():
+		if goals[k] > 0:
+			return false
+	return true
+
+
+func check_end() -> void:
+	if game_over:
+		return
+	if _all_goals_done():
+		game_over = true
+		await _bonus_round()
+		Progress.complete(level_num)
+		if not test_mode:
+			await _wait(0.3)
+			show_end(true)
+	elif moves_left <= 0:
+		game_over = true
+		if not test_mode:
+			await _wait(0.4)
+			show_end(false)
+
+
+## Kalan hamleler roket olur ve patlar.
+func _bonus_round() -> void:
+	if moves_left <= 0:
+		return
+	if not test_mode:
+		show_toast("Fener Şöleni!", 1.0)
+		await _wait(0.6)
+	busy = true
+	var n := mini(moves_left, BONUS_MAX)
+	for i in n:
+		var cands := []
+		for x in COLS:
+			for y in ROWS:
+				if is_matchable(Vector2i(x, y)) and not chain[x][y]:
+					cands.append(Vector2i(x, y))
+		if cands.is_empty():
+			break
+		var c: Vector2i = cands.pick_random()
+		special[c.x][c.y] = Sp.ROCKET_H if randf() < 0.5 else Sp.ROCKET_V
+		color[c.x][c.y] = -1
+		_style_piece(piece_node[c.x][c.y], -1, special[c.x][c.y])
+		moves_left -= 1
+		score += 100
+		update_hud()
+		if not fast_mode:
+			await _wait(0.08)
+	for x in COLS:
+		for y in ROWS:
+			if special[x][y] != Sp.NONE and not chain[x][y]:
+				_trigger_special(Vector2i(x, y), {})
+	await settle([])
+	busy = false
+
+
+# ================================================================ ipucu
+
+func _process(delta: float) -> void:
+	if busy or game_over or press_cell != INVALID or test_mode or tut_waiting:
+		return
+	idle_time += delta
+	if idle_time > HINT_DELAY and hint_nodes.is_empty():
+		show_hint()
+
+
+func reset_idle() -> void:
+	idle_time = 0.0
+	stop_hint()
+
+
+func show_hint() -> void:
+	var acts := best_actions(1)
+	if acts.is_empty():
+		return
+	var a: Dictionary = acts[0]
+	var cells := [a["a"]]
+	if a.has("b"):
+		cells.append(a["b"])
+	for c in cells:
+		if piece_node[c.x][c.y]:
+			hint_nodes.append(piece_node[c.x][c.y])
+	if hint_nodes.is_empty():
+		return
+	var bs := base_scale()
+	hint_tween = create_tween().set_loops()
+	for i in hint_nodes.size():
+		if i == 0:
+			hint_tween.tween_property(hint_nodes[i], "scale", bs * 1.13, 0.3)
+		else:
+			hint_tween.parallel().tween_property(hint_nodes[i], "scale", bs * 1.13, 0.3)
+	for i in hint_nodes.size():
+		if i == 0:
+			hint_tween.tween_property(hint_nodes[i], "scale", bs, 0.3)
+		else:
+			hint_tween.parallel().tween_property(hint_nodes[i], "scale", bs, 0.3)
+	hint_tween.tween_interval(0.5)
+
+
+func stop_hint() -> void:
+	if hint_tween:
+		hint_tween.kill()
+		hint_tween = null
+	for s in hint_nodes:
+		if is_instance_valid(s):
+			s.scale = base_scale()
+	hint_nodes.clear()
+
+
+# ================================================================ öğretici
+
+func _tut_step() -> Dictionary:
+	if tut_index >= 0 and tut_index < tut_steps.size():
+		return tut_steps[tut_index]
+	return {}
+
+
+func next_tutorial_step() -> void:
+	tut_index += 1
+	if tut_index >= tut_steps.size():
+		tut_waiting = false
+		_hide_tutorial()
+		return
+	var st := _tut_step()
+	tut_waiting = true
+	bubble.visible = true
+	var txt: String = st.get("text", "")
+	if st.get("swap") == null and st.get("tap") == null:
+		txt += "\n[dokun]"
+	bubble_label.text = txt.replace("\n[dokun]", "\n(devam etmek için dokun)")
+	var cells := []
+	if st.get("swap") != null:
+		for p in st["swap"]:
+			cells.append(Vector2i(p[0], p[1]))
+	elif st.get("tap") != null:
+		cells.append(Vector2i(st["tap"][0], st["tap"][1]))
+	elif st.get("cells") != null:
+		for p in st["cells"]:
+			cells.append(Vector2i(p[0], p[1]))
+	_show_dim(cells)
+	_show_hand(cells, st.get("swap") != null)
+
+
+func _tut_allows_swap(a: Vector2i, b: Vector2i) -> bool:
+	var st := _tut_step()
+	if st.get("swap") == null:
+		return false
+	var p := Vector2i(st["swap"][0][0], st["swap"][0][1])
+	var q := Vector2i(st["swap"][1][0], st["swap"][1][1])
+	return (a == p and b == q) or (a == q and b == p)
+
+
+func _tut_allows_tap(c: Vector2i) -> bool:
+	var st := _tut_step()
+	return st.get("tap") != null and c == Vector2i(st["tap"][0], st["tap"][1])
+
+
+func _tut_allows_cell(c: Vector2i) -> bool:
+	var st := _tut_step()
+	if st.get("swap") != null:
+		for p in st["swap"]:
+			if c == Vector2i(p[0], p[1]):
+				return true
+	return false
+
+
+func _show_dim(cells: Array) -> void:
+	var vs := get_viewport_rect().size
+	var r := Rect2(board_origin, Vector2.ZERO)
+	if cells.is_empty():
+		for d in dim_rects:
+			d.visible = false
+		return
+	var first := true
+	for c in cells:
+		var cr := Rect2(global_cell_pos(c) - Vector2(CELL, CELL) * 0.5, Vector2(CELL, CELL))
+		r = cr if first else r.merge(cr)
+		first = false
+	r = r.grow(6)
+	var parts := [
+		Rect2(0, 0, vs.x, r.position.y),
+		Rect2(0, r.end.y, vs.x, vs.y - r.end.y),
+		Rect2(0, r.position.y, r.position.x, r.size.y),
+		Rect2(r.end.x, r.position.y, vs.x - r.end.x, r.size.y)]
+	for i in 4:
+		dim_rects[i].position = parts[i].position
+		dim_rects[i].size = parts[i].size
+		dim_rects[i].visible = true
+
+
+func _show_hand(cells: Array, is_swap: bool) -> void:
+	if hand_tween:
+		hand_tween.kill()
+	if cells.is_empty():
+		hand.visible = false
+		return
+	hand.visible = true
+	var p0 := global_cell_pos(cells[0])
+	hand.position = p0
+	hand.modulate.a = 1.0
+	hand_tween = create_tween().set_loops()
+	if is_swap and cells.size() > 1:
+		var p1 := global_cell_pos(cells[1])
+		hand_tween.tween_property(hand, "position", p1, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		hand_tween.tween_interval(0.25)
+		hand_tween.tween_property(hand, "modulate:a", 0.0, 0.15)
+		hand_tween.tween_callback(func(): hand.position = p0)
+		hand_tween.tween_property(hand, "modulate:a", 1.0, 0.15)
+	else:
+		hand_tween.tween_property(hand, "scale", Vector2(0.6, 0.6), 0.35)
+		hand_tween.tween_property(hand, "scale", Vector2(0.8, 0.8), 0.35)
+
+
+func _hide_tutorial_overlay() -> void:
+	for d in dim_rects:
+		d.visible = false
+	if hand_tween:
+		hand_tween.kill()
+		hand_tween = null
+	hand.visible = false
+
+
+func _hide_tutorial() -> void:
+	_hide_tutorial_overlay()
+	if bubble:
+		bubble.visible = false
+
+
+# ================================================================ efektler
+
+func spawn_burst(at: Vector2, col: Color, amount := 12) -> void:
+	var p := CPUParticles2D.new()
+	p.position = at
+	p.one_shot = true
+	p.amount = amount
+	p.explosiveness = 1.0
+	p.lifetime = 0.5
+	p.direction = Vector2(0, -1)
+	p.spread = 180.0
+	p.initial_velocity_min = 220.0
+	p.initial_velocity_max = 420.0
+	p.gravity = Vector2(0, 900)
+	p.scale_amount_min = 7.0
+	p.scale_amount_max = 13.0
+	var fade := Gradient.new()
+	fade.set_color(0, col.lightened(0.3))
+	fade.set_color(1, Color(col.r, col.g, col.b, 0.0))
+	p.color_ramp = fade
+	fx_root.add_child(p)
+	p.emitting = true
+	p.finished.connect(p.queue_free)
+
+
+func _fx_rocket(c: Vector2i, horiz: bool) -> void:
+	if fast_mode:
+		return
+	for dir in [-1, 1]:
+		var s := Sprite2D.new()
+		s.texture = tex_sp[Sp.ROCKET_H]
+		s.scale = base_scale()
+		s.position = cell_pos(c)
+		var v := Vector2(dir, 0) if horiz else Vector2(0, dir)
+		s.rotation = v.angle()
+		s.z_index = 5
+		fx_root.add_child(s)
+		var tw := s.create_tween()
+		tw.tween_property(s, "position", s.position + v * CELL * 9, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_callback(s.queue_free)
+
+
+func _fx_ring(c: Vector2i, radius_cells: float) -> void:
+	if fast_mode:
+		return
+	var s := Sprite2D.new()
+	s.texture = tex_touch
+	s.position = cell_pos(c)
+	s.scale = Vector2(0.2, 0.2)
+	s.modulate = Color(1, 0.9, 0.6)
+	s.z_index = 5
+	fx_root.add_child(s)
+	var target := CELL * radius_cells * 2.0 / float(tex_touch.get_width()) * 1.6
+	var tw := s.create_tween().set_parallel()
+	tw.tween_property(s, "scale", Vector2(target, target), 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(s, "modulate:a", 0.0, 0.3)
+	tw.chain().tween_callback(s.queue_free)
+	spawn_burst(cell_pos(c), Color("ffd27a"), 24)
+
+
+func _fx_beam(from: Vector2i, to: Vector2i) -> void:
+	if fast_mode:
+		return
+	var l := Line2D.new()
+	l.points = PackedVector2Array([cell_pos(from), cell_pos(to)])
+	l.width = 10.0
+	l.default_color = Color(0.75, 0.95, 1.0, 0.9)
+	l.z_index = 4
+	fx_root.add_child(l)
+	var tw := l.create_tween()
+	tw.tween_property(l, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(l.queue_free)
+
+
+func show_toast(text: String, hold := 0.6) -> void:
+	toast_label.text = text
+	toast_label.pivot_offset = toast_label.size * 0.5
+	toast_label.modulate.a = 1.0
+	toast_label.scale = Vector2(0.4, 0.4)
+	var tw := toast_label.create_tween()
+	tw.tween_property(toast_label, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(hold)
+	tw.tween_property(toast_label, "modulate:a", 0.0, 0.3)
+
+
+func _pop(icon: Control) -> void:
+	if not is_instance_valid(icon):
+		return
+	icon.pivot_offset = icon.size * 0.5
+	var tw := icon.create_tween()
+	tw.tween_property(icon, "scale", Vector2(1.2, 1.2), 0.08)
+	tw.tween_property(icon, "scale", Vector2.ONE, 0.12)
+
+
+# ================================================================ çizim ve yerleşim
+
+func _layout() -> void:
+	var vs := get_viewport_rect().size
+	board_origin = Vector2(round((vs.x - board_size.x) * 0.5), round(max(440.0, (vs.y - board_size.y) * 0.5 + 40.0)))
+	board_clip.position = board_origin
+	fx_root.position = board_origin
+	if bubble:
+		bubble.position = Vector2(60, board_origin.y + board_size.y + 50)
+		bubble.size = Vector2(vs.x - 120, 0)
+	queue_redraw()
+
+
+func _draw() -> void:
+	var vs := get_viewport_rect().size
+	var top := Color("3b2a8c")
+	var bottom := Color("120a33")
+	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(vs.x, 0), vs, Vector2(0, vs.y)]),
+		PackedColorArray([top, top, bottom, bottom]))
+	for s in stars:
+		draw_circle(Vector2(s.x * vs.x, s.y * vs.y), s.z, Color(1, 0.95, 0.8, 0.25 + s.z * 0.1))
+	if valid.is_empty():
+		return
+	var ci := get_canvas_item()
+	var outer := StyleBoxFlat.new()
+	outer.bg_color = GOLD
+	outer.set_corner_radius_all(30)
+	var inner := StyleBoxFlat.new()
+	inner.bg_color = Color(0.09, 0.06, 0.26, 1)
+	inner.set_corner_radius_all(24)
+	for pass_i in 2:
+		for x in COLS:
+			for y in ROWS:
+				if not valid[x][y]:
+					continue
+				var r := Rect2(board_origin + Vector2(x * CELL, y * CELL), Vector2(CELL, CELL))
+				if pass_i == 0:
+					outer.draw(ci, r.grow(16))
+				else:
+					inner.draw(ci, r.grow(9))
+	var cell_box := StyleBoxFlat.new()
+	cell_box.set_corner_radius_all(16)
+	for x in COLS:
+		for y in ROWS:
+			if not valid[x][y]:
+				continue
+			var r := Rect2(board_origin + Vector2(x * CELL + 3, y * CELL + 3), Vector2(CELL - 6, CELL - 6))
+			match shadow[x][y]:
+				2: cell_box.bg_color = Color("140a30")
+				1: cell_box.bg_color = Color("281a55")
+				_: cell_box.bg_color = Color(0.42, 0.36, 0.75, 0.30 if (x + y) % 2 == 0 else 0.20)
+			cell_box.draw(ci, r)
+			if shadow[x][y] > 0:
+				draw_circle(r.get_center(), CELL * 0.08, Color(0.6, 0.5, 1.0, 0.18))
+
+
+# ================================================================ arayüz
+
+func make_label(text: String, size: int, col := Color.WHITE, outline := 10) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", Color("1d1046"))
+	l.add_theme_constant_override("outline_size", outline)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func make_panel_style(bg: Color, border: Color, radius := 40, border_w := 6) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.set_corner_radius_all(radius)
+	sb.set_border_width_all(border_w)
+	sb.border_color = border
+	sb.shadow_color = Color(0, 0, 0, 0.4)
+	sb.shadow_size = 16
+	sb.shadow_offset = Vector2(0, 8)
+	sb.content_margin_left = 30
+	sb.content_margin_right = 30
+	sb.content_margin_top = 18
+	sb.content_margin_bottom = 22
+	return sb
+
+
+func make_button(text: String, bg: Color, border: Color, size := Vector2(420, 130), font := 54) -> Button:
+	var btn := Button.new()
+	btn.text = text
+	btn.custom_minimum_size = size
+	btn.add_theme_font_size_override("font_size", font)
+	btn.add_theme_color_override("font_outline_color", border)
+	btn.add_theme_constant_override("outline_size", 10)
+	for st in ["normal", "hover", "pressed", "focus"]:
+		var bsb := make_panel_style(bg.darkened(0.12) if st == "pressed" else bg, border, 40, 6)
+		bsb.shadow_size = 0
+		btn.add_theme_stylebox_override(st, bsb)
+	return btn
+
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	hud_root = Control.new()
+	hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(hud_root)
+
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", make_panel_style(Color(0.13, 0.08, 0.34, 0.95), GOLD))
+	panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	panel.offset_left = 40
+	panel.offset_right = -40
+	panel.offset_top = 70
+	panel.offset_bottom = 330
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_root.add_child(panel)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(row)
+
+	var goal_box := VBoxContainer.new()
+	goal_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	goal_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	goal_box.add_child(make_label("HEDEF", 34, GOLD, 8))
+	goal_row = HBoxContainer.new()
+	goal_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	goal_row.add_theme_constant_override("separation", 14)
+	goal_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	goal_box.add_child(goal_row)
+	row.add_child(goal_box)
+
+	var moves_box := PanelContainer.new()
+	var msb := make_panel_style(Color("2b1a6e"), GOLD, 999, 6)
+	msb.shadow_size = 0
+	moves_box.add_theme_stylebox_override("panel", msb)
+	moves_box.custom_minimum_size = Vector2(200, 200)
+	moves_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mv := VBoxContainer.new()
+	mv.alignment = BoxContainer.ALIGNMENT_CENTER
+	mv.add_theme_constant_override("separation", -18)
+	mv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mv.add_child(make_label("HAMLE", 30, GOLD, 8))
+	moves_label = make_label("", 88, Color.WHITE, 14)
+	mv.add_child(moves_label)
+	moves_box.add_child(mv)
+	row.add_child(moves_box)
+
+	var lv := VBoxContainer.new()
+	lv.custom_minimum_size = Vector2(190, 0)
+	lv.alignment = BoxContainer.ALIGNMENT_CENTER
+	lv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lv.add_child(make_label("SEVİYE", 32, GOLD, 8))
+	level_label = make_label("1", 70)
+	lv.add_child(level_label)
+	row.add_child(lv)
+
+	var menu_btn := make_button("Menü", Color("5b3cc4"), Color("23125e"), Vector2(220, 100), 40)
+	menu_btn.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	menu_btn.offset_left = 40
+	menu_btn.offset_top = -150
+	menu_btn.offset_bottom = -50
+	menu_btn.offset_right = 260
+	menu_btn.pressed.connect(go_menu)
+	hud_root.add_child(menu_btn)
+
+	bubble = PanelContainer.new()
+	var bsb := make_panel_style(Color(1, 0.97, 0.9, 0.97), GOLD, 36, 6)
+	bubble.add_theme_stylebox_override("panel", bsb)
+	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bubble.visible = false
+	bubble_label = make_label("", 42, Color("2a1a5e"), 0)
+	bubble_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bubble.add_child(bubble_label)
+	hud_root.add_child(bubble)
+
+	toast_label = make_label("", 104, Color("fff1a8"), 20)
+	toast_label.set_anchors_preset(Control.PRESET_CENTER)
+	toast_label.offset_left = -520
+	toast_label.offset_right = 520
+	toast_label.offset_top = -100
+	toast_label.offset_bottom = 100
+	toast_label.modulate.a = 0.0
+	hud_root.add_child(toast_label)
+
+
+func _goal_texture(k: String) -> Texture2D:
+	if k in COLOR_KEYS:
+		return tex_tiles[COLOR_KEYS.find(k)]
+	match k:
+		"box": return tex_box[0]
+		"chain": return tex_chain
+		"shadow": return tex_shadow
+	return tex_tiles[0]
+
+
+func _build_goal_hud() -> void:
+	for ch in goal_row.get_children():
+		ch.queue_free()
+	goal_labels.clear()
+	goal_icons.clear()
+	goal_checks.clear()
+	var icon_size := 92 if goal_order.size() <= 2 else 74
+	for k in goal_order:
+		var item := VBoxContainer.new()
+		item.add_theme_constant_override("separation", -14)
+		item.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var icon := TextureRect.new()
+		icon.texture = _goal_texture(k)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size = Vector2(icon_size, icon_size)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		item.add_child(icon)
+		var chk := TextureRect.new()
+		chk.texture = tex_check
+		chk.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		chk.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		chk.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		chk.offset_left = -46
+		chk.offset_top = -46
+		chk.offset_right = 8
+		chk.offset_bottom = 8
+		chk.visible = false
+		chk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.add_child(chk)
+		goal_checks[k] = chk
+		var lbl := make_label("", 42)
+		item.add_child(lbl)
+		goal_row.add_child(item)
+		goal_labels[k] = lbl
+		goal_icons[k] = icon
+
+
+func update_hud() -> void:
+	moves_label.text = str(maxi(moves_left, 0))
+	moves_label.add_theme_color_override("font_color", Color("ff7a6b") if moves_left <= 5 else Color.WHITE)
+	level_label.text = str(level_num)
+	for k in goal_labels.keys():
+		var left: int = goals.get(k, 0)
+		var lbl: Label = goal_labels[k]
+		lbl.text = " " if left <= 0 else str(left)
+		goal_checks[k].visible = left <= 0
+
+
+func show_end(won: bool) -> void:
+	end_overlay = Control.new()
+	end_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	end_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	hud_root.add_child(end_overlay)
+	var dim := ColorRect.new()
+	dim.color = Color(0.03, 0.01, 0.1, 0.72)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	end_overlay.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	end_overlay.add_child(center)
+	var panel := PanelContainer.new()
+	var sb := make_panel_style(Color(0.15, 0.09, 0.38, 1), GOLD, 50, 8)
+	sb.content_margin_left = 60
+	sb.content_margin_right = 60
+	sb.content_margin_top = 50
+	sb.content_margin_bottom = 56
+	panel.add_theme_stylebox_override("panel", sb)
+	center.add_child(panel)
+	var box_ := VBoxContainer.new()
+	box_.add_theme_constant_override("separation", 26)
+	panel.add_child(box_)
+	if won:
+		box_.add_child(make_label("Seviye %d" % level_num, 56, GOLD, 10))
+		box_.add_child(make_label("Tamamlandı!", 96, Color("fff1a8"), 16))
+		box_.add_child(make_label("Adada bir fener daha yandı.", 42, Color.WHITE, 8))
+		var last := level_num >= Progress.LEVEL_COUNT
+		var next_btn := make_button("Yakında" if last else "Devam", Color("4cc93a"), Color("1d5410"), Vector2(520, 140), 58)
+		next_btn.pressed.connect(func():
+			if last:
+				go_menu()
+			else:
+				Progress.current = level_num + 1
+				start_level(level_num + 1))
+		box_.add_child(_centered(next_btn))
+	else:
+		box_.add_child(make_label("Hamleler bitti", 96, Color.WHITE, 16))
+		var parts := []
+		for k in goal_order:
+			if goals[k] > 0:
+				parts.append(str(goals[k]))
+		box_.add_child(make_label("Az kaldı! Bir kez daha dene.", 42, Color.WHITE, 8))
+		var retry := make_button("Tekrar Dene", Color("4cc93a"), Color("1d5410"), Vector2(520, 140), 58)
+		retry.pressed.connect(func(): start_level(level_num, false))
+		box_.add_child(_centered(retry))
+	var menu_b := make_button("Menü", Color("5b3cc4"), Color("23125e"), Vector2(520, 120), 48)
+	menu_b.pressed.connect(go_menu)
+	box_.add_child(_centered(menu_b))
+	panel.modulate.a = 0.0
+	panel.create_tween().tween_property(panel, "modulate:a", 1.0, 0.25)
+
+
+func _centered(c: Control) -> CenterContainer:
+	var cc := CenterContainer.new()
+	cc.add_child(c)
+	return cc
+
+
+# ================================================================ otomatik test
+
+func _verify_board() -> int:
+	var errs := 0
+	if not find_groups().is_empty():
+		print("HATA: çözülmemiş eşleşme")
+		errs += 1
+	if not activation_queue.is_empty():
+		print("HATA: patlama kuyruğu boş değil")
+		errs += 1
+	var count := 0
+	for x in COLS:
+		for y in ROWS:
+			var c := Vector2i(x, y)
+			if not is_cell(c):
+				if piece_node[x][y] != null:
+					errs += 1
+				continue
+			if box[x][y] > 0:
+				if piece_node[x][y] != null or box_node[x][y] == null:
+					print("HATA: sandık hücresi bozuk ", c)
+					errs += 1
+				continue
+			if not has_piece(c):
+				# Üstü kapalı (sandık/zincir altında) boş hücre normaldir; dolabilecekken boşsa hatadır.
+				if _could_fill(c):
+					print("HATA: boş hücre ", c, " seviye ", level_num)
+					errs += 1
+				continue
+			var n = piece_node[x][y]
+			if n == null or not is_instance_valid(n):
+				print("HATA: taşın düğümü yok ", c)
+				errs += 1
+				continue
+			count += 1
+			if n.position.distance_to(cell_pos(c)) > 2.0:
+				print("HATA: taş yanlış yerde ", c, n.position, cell_pos(c))
+				errs += 1
+			var expect_tex: Texture2D = tex_tiles[color[x][y]] if special[x][y] == Sp.NONE else tex_sp[special[x][y]]
+			if n.texture != expect_tex:
+				print("HATA: taş görseli yanlış ", c)
+				errs += 1
+	return errs
+
+
+func _bot_turn() -> void:
+	var acts := best_actions(3)
+	if acts.is_empty():
+		print("HATA: hamle yok, karıştırma çalışmadı (seviye %d)" % level_num)
+		integrity_errors += 1
+		game_over = true
+		return
+	var a: Dictionary = acts[0] if randf() < 0.75 or acts.size() == 1 else acts[randi() % acts.size()]
+	if a["kind"] == "tap":
+		await do_tap(a["a"])
+	else:
+		await do_swap(a["a"], a["b"])
+
+
+func _play_tutorial_steps() -> int:
+	var errs := 0
+	for st in level.get("tutorial", []):
+		if st.get("swap") != null:
+			var a := Vector2i(st["swap"][0][0], st["swap"][0][1])
+			var b := Vector2i(st["swap"][1][0], st["swap"][1][1])
+			if not is_movable(a) or not is_movable(b):
+				print("HATA: öğretici hamlesi yapılamaz, seviye %d" % level_num)
+				errs += 1
+				continue
+			var before := moves_left
+			await do_swap(a, b)
+			if moves_left == before:
+				print("HATA: öğretici hamlesi geçersiz, seviye %d" % level_num)
+				errs += 1
+		elif st.get("tap") != null:
+			var c := Vector2i(st["tap"][0], st["tap"][1])
+			if not is_movable(c) or special[c.x][c.y] == Sp.NONE:
+				print("HATA: öğreticide dokunulacak güçlendirici yok ", c, " seviye %d" % level_num)
+				errs += 1
+				continue
+			await do_tap(c)
+		if st.has("expect") and st["expect"] != "match":
+			var want: Array = SP_NAMES.get(st["expect"], [])
+			var found := false
+			for x in COLS:
+				for y in ROWS:
+					if special[x][y] in want:
+						found = true
+			if not found:
+				print("HATA: öğretici '%s' oluşturmadı, seviye %d" % [st["expect"], level_num])
+				errs += 1
+	return errs
+
+
+func _run_tests(args: PackedStringArray) -> void:
+	fast_mode = true
+	Engine.time_scale = 4.0
+	var runs := 1
+	var only := 0
+	var shot := ""
+	for a in args:
+		if a.begins_with("--balance="):
+			runs = int(a.substr(10))
+		if a.begins_with("--level="):
+			only = int(a.substr(8))
+		if a.begins_with("--shot="):
+			shot = a.substr(7)
+			fast_mode = false
+			Engine.time_scale = 1.0
+	var total_err := 0
+	var summary := []
+	for n in range(1, Progress.LEVEL_COUNT + 1):
+		if only > 0 and n != only:
+			continue
+		var wins := 0
+		var left_sum := 0
+		for r in runs:
+			integrity_errors = 0
+			start_level(n, false)
+			while busy:
+				await get_tree().process_frame
+			integrity_errors += _verify_board()
+			if r == 0:
+				integrity_errors += await _play_tutorial_steps()
+				if shot != "":
+					await _wait(0.6)
+					await RenderingServer.frame_post_draw
+					get_viewport().get_texture().get_image().save_png(shot.replace(".png", "_%02d.png" % n))
+			var guard := 0
+			while not game_over and guard < 200:
+				await _bot_turn()
+				guard += 1
+			if _all_goals_done():
+				wins += 1
+				left_sum += moves_left
+			total_err += integrity_errors
+		summary.append("seviye %2d: kazanma %d/%d  ort. kalan hamle %.1f" % [n, wins, runs, float(left_sum) / maxf(wins, 1)])
+		print(summary[-1])
+	print("TEST BİTTİ hata=%d" % total_err)
+	Engine.time_scale = 1.0
+	get_tree().quit(0 if total_err == 0 else 1)

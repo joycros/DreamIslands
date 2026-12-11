@@ -1,0 +1,24 @@
+{
+ "name": "Eski iskele",
+ "moves": 25,
+ "colors": [
+  "yildiz",
+  "kristal",
+  "yaprak",
+  "ay"
+ ],
+ "goals": {
+  "box": 12,
+  "kristal": 18
+ },
+ "board": [
+  "........",
+  "........",
+  "C......C",
+  "CC....CC",
+  "........",
+  "..BBBB..",
+  "........",
+  "........"
+ ]
+}

@@ -1,0 +1,59 @@
+{
+ "name": "Roket",
+ "moves": 22,
+ "colors": [
+  "yildiz",
+  "kristal",
+  "yaprak",
+  "ay"
+ ],
+ "goals": {
+  "kristal": 16
+ },
+ "board": [
+  "........",
+  "........",
+  "........",
+  "........",
+  "........",
+  "........",
+  "........",
+  "........"
+ ],
+ "tutorial": [
+  {
+   "text": "4 taşı yan yana getir: bir Roket oluşur!",
+   "swap": [
+    [
+     4,
+     5
+    ],
+    [
+     4,
+     6
+    ]
+   ],
+   "expect": "rocket"
+  },
+  {
+   "text": "Rokete dokun: bütün sırayı temizler!",
+   "tap": [
+    4,
+    6
+   ]
+  },
+  {
+   "text": "Güçlendiricileri bir taşla yer değiştirerek de patlatabilirsin."
+  }
+ ],
+ "pieces": [
+  "13110010",
+  "23220130",
+  "00201001",
+  "02311312",
+  "33113323",
+  "20331232",
+  "00110101",
+  "23212101"
+ ]
+}
