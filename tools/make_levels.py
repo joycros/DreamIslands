@@ -137,45 +137,45 @@ L.append({"name": "Roket", "moves": 22, "colors": ["yildiz", "kristal", "yaprak"
     {"text": "Rokete dokun: bütün sırayı temizler!", "tap": [4, 6]},
     {"text": "Güçlendiricileri bir taşla yer değiştirerek de patlatabilirsin."}]})
 # 3 - pratik
-L.append({"name": "Gece pazarı", "moves": 22, "colors": ["yildiz", "kristal", "ay", "alev"], "goals": {"yildiz": 30, "ay": 30},
+L.append({"name": "Gece pazarı", "moves": 22, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"yildiz": 30, "ay": 30},
   "board": FULL, "intro": "İki hedef var!"})
 # 4 - bomba
-L.append({"name": "Bomba", "moves": 22, "colors": ["yildiz", "yaprak", "ay", "alev"], "goals": {"ay": 40},
+L.append({"name": "Bomba", "moves": 22, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"ay": 40},
   "board": FULL,
   "fixed": {(2, 5): C["ay"], (3, 5): C["ay"], (4, 6): C["ay"], (4, 7): C["ay"], (5, 5): C["ay"]},
   "tutorial": [
     {"text": "Taşları L ya da T şeklinde eşleştir: Bomba oluşur!", "swap": [[4, 5], [5, 5]], "expect": "bomb"},
     {"text": "Bombaya dokun: çevresindeki her şeyi patlatır!", "tap": [4, 7]}]})
 # 5 - sandık
-L.append({"name": "Sandıklar", "moves": 24, "colors": ["yildiz", "kristal", "yaprak", "alev"], "goals": {"box": 16},
+L.append({"name": "Sandıklar", "moves": 24, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"box": 16},
   "board": ["........", "........", "........", "........", "........", "........", "BBBBBBBB", "BBBBBBBB"],
   "tutorial": [{"text": "Sandıkların yanında eşleşme yap ya da güçlendiriciyle vur. Hepsini kır!",
                 "cells": [[0, 6], [7, 7]]}]})
 # 6 - ateşböceği
-L.append({"name": "Ateşböceği", "moves": 22, "colors": ["kristal", "yaprak", "ay", "alev"], "goals": {"box": 10, "alev": 25},
+L.append({"name": "Ateşböceği", "moves": 22, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"box": 10, "alev": 25},
   "board": ["BB....BB", "B......B", "........", "........", "........", "........", "........", "B......B"],
   "fixed": {(2, 6): C["alev"], (3, 6): C["alev"], (2, 7): C["alev"], (4, 7): C["alev"]},
   "tutorial": [
     {"text": "4 taşı kare şeklinde eşleştir: Ateşböceği oluşur!", "swap": [[3, 7], [4, 7]], "expect": "firefly"},
     {"text": "Ateşböceğine dokun: uçup bir hedefi vurur!", "tap": [3, 7]}]})
 # 7
-L.append({"name": "Eski iskele", "moves": 25, "colors": ["yildiz", "kristal", "yaprak", "ay"], "goals": {"box": 12, "kristal": 30},
+L.append({"name": "Eski iskele", "moves": 25, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"box": 12, "kristal": 30},
   "board": ["........", "........", "........", "C.C..C.C", "........", "........", "........", "CCCCCCCC"]})
 # 8 - fener
-L.append({"name": "Fener", "moves": 22, "colors": ["yildiz", "kristal", "yaprak", "alev"], "goals": {"yildiz": 45},
+L.append({"name": "Fener", "moves": 22, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"yildiz": 45},
   "board": FULL,
   "fixed": {(1, 6): C["yildiz"], (2, 6): C["yildiz"], (4, 6): C["yildiz"], (5, 6): C["yildiz"], (3, 5): C["yildiz"]},
   "tutorial": [
     {"text": "5 taşı yan yana getir: sihirli Fener oluşur!", "swap": [[3, 5], [3, 6]], "expect": "lantern"},
     {"text": "Feneri bir taşla yer değiştir: o renkteki bütün taşlar toplanır!", "swap": [[3, 6], [3, 7]]}]})
 # 9 - birleşim
-L.append({"name": "Süper birleşim", "moves": 22, "colors": ["yildiz", "yaprak", "ay", "alev"], "goals": {"box": 14},
+L.append({"name": "Süper birleşim", "moves": 22, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"box": 14},
   "board": ["........", "........", "........", "........", "...rR...", "........", "BBB..BBB", "BBBBBBBB"],
   "tutorial": [
     {"text": "İki güçlendiriciyi birbirine kaydır: süper birleşim! İki roket artı şeklinde patlar.", "swap": [[3, 4], [4, 4]]},
     {"text": "Bomba, Ateşböceği ve Fener de birleşebilir. Hepsini dene!"}]})
 # 10 - gölge
-L.append({"name": "Gölgeler", "moves": 24, "colors": ["kristal", "yaprak", "ay", "alev"], "goals": {"shadow": 32},
+L.append({"name": "Gölgeler", "moves": 24, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"shadow": 32},
   "board": ["........", "........", "........", "........", "ssssssss", "ssssssss", "ssssssss", "ssssssss"],
   "tutorial": [{"text": "Koyu kareler gölge. Üstlerinde eşleşme yap ya da güçlendirici patlat, ışık geri gelsin!",
                 "cells": [[0, 4], [7, 7]]}]})
@@ -183,21 +183,21 @@ L.append({"name": "Gölgeler", "moves": 24, "colors": ["kristal", "yaprak", "ay"
 L.append({"name": "Kayalık", "moves": 25, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"box": 16},
   "board": ["........", "........", "........", "........", "........", ".C.CC.C.", "C.C..C.C", "CCCCCCCC"]})
 # 12
-L.append({"name": "Ay ışığı", "moves": 24, "colors": ["yildiz", "kristal", "yaprak", "ay"], "goals": {"shadow": 24, "yaprak": 30},
+L.append({"name": "Ay ışığı", "moves": 24, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"shadow": 24, "yaprak": 30},
   "board": ["........", "........", ".ssssss.", ".ssssss.", ".ssssss.", ".ssssss.", "........", "........"]})
 # 13
 L.append({"name": "Elmas ada", "moves": 23, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"kristal": 35, "alev": 35},
   "board": ["xx....xx", "x......x", "........", "........", "........", "........", "x......x", "xx....xx"]})
 # 14 - zincir
-L.append({"name": "Zincirler", "moves": 22, "colors": ["yildiz", "kristal", "ay", "alev"], "goals": {"chain": 12},
+L.append({"name": "Zincirler", "moves": 22, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"chain": 12},
   "board": ["........", "z.z..z.z", ".z.zz.z.", "........", "z.z..z.z", "........", ".z.zz.z.", "........"],
   "tutorial": [{"text": "Zincirli taşlar yer değiştiremez. Onları eşleşmeye kat ya da güçlendiriciyle vur!",
                 "cells": [[1, 2], [6, 6]]}]})
 # 15
-L.append({"name": "Batık gemi", "moves": 26, "colors": ["yildiz", "kristal", "yaprak", "ay"], "goals": {"chain": 8, "box": 12},
+L.append({"name": "Batık gemi", "moves": 26, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"chain": 8, "box": 12},
   "board": ["........", "..zzzz..", "........", "..zzzz..", "........", "........", "C.C..C.C", "BBBBBBBB"]})
 # 16
-L.append({"name": "Derin gölge", "moves": 26, "colors": ["yildiz", "kristal", "yaprak", "alev"], "goals": {"shadow": 24},
+L.append({"name": "Derin gölge", "moves": 26, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"shadow": 24},
   "board": ["........", "........", "sSssssSs", "........", "........", "sSssssSs", "sSSssSSs", "ssssssss"]})
 # 17
 L.append({"name": "Hazine odası", "moves": 28, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"box": 14},
@@ -206,7 +206,7 @@ L.append({"name": "Hazine odası", "moves": 28, "colors": ["yildiz", "kristal", 
 L.append({"name": "Sisli orman", "moves": 27, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"shadow": 16, "chain": 8, "yaprak": 30},
   "board": ["........", ".z....z.", "..ssss..", ".zssssz.", ".zssssz.", "..ssss..", ".z....z.", "........"]})
 # 19
-L.append({"name": "Kum saati", "moves": 27, "colors": ["yildiz", "kristal", "ay", "alev"], "goals": {"box": 10, "shadow": 12},
+L.append({"name": "Kum saati", "moves": 27, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"box": 10, "shadow": 12},
   "board": ["........", ".C.CC.C.", "x......x", "xx.ss.xx", "xx.ss.xx", "x.ssss.x", ".B.ss.B.", "BBssssBB"]})
 # 20 - ada muhafızı
 L.append({"name": "Ada muhafızı", "moves": 30, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"box": 12, "chain": 8, "shadow": 16},

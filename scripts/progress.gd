@@ -2,6 +2,8 @@ extends Node
 ## Oyuncu ilerlemesi: açılan bölümler, tamamlananlar, seçili bölüm. Telefonda saklanır.
 
 const SAVE_PATH := "user://progress.json"
+## Kayıt biçimi sürümü. Bulut eşitlemesi eklenince eski kayıtlar buna göre taşınır.
+const SAVE_VERSION := 1
 const LEVEL_COUNT := 20
 ## Test sürümlerinde bütün bölümler açık olsun diye. Yayından önce false yapılacak.
 const DEV_UNLOCK_ALL := true
@@ -9,6 +11,8 @@ const DEV_UNLOCK_ALL := true
 var unlocked := 1
 var completed := {}
 var current := 1
+## Son değişiklik zamanı (Unix saniye). Bulut eşitlemesinde hangi kaydın yeni olduğunu gösterir.
+var updated_at := 0
 
 
 func _ready() -> void:
@@ -36,7 +40,13 @@ func complete(n: int) -> void:
 func save_progress() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"unlocked": unlocked, "completed": completed.keys()}))
+		updated_at = int(Time.get_unix_time_from_system())
+		f.store_string(JSON.stringify({
+			"version": SAVE_VERSION,
+			"updated_at": updated_at,
+			"unlocked": unlocked,
+			"completed": completed.keys(),
+		}))
 
 
 func load_progress() -> void:
@@ -48,6 +58,7 @@ func load_progress() -> void:
 	var data = JSON.parse_string(f.get_as_text())
 	if typeof(data) != TYPE_DICTIONARY:
 		return
+	updated_at = int(data.get("updated_at", 0))
 	unlocked = clampi(int(data.get("unlocked", 1)), 1, LEVEL_COUNT)
 	completed.clear()
 	for k in data.get("completed", []):
