@@ -1,0 +1,19 @@
+name: APK yayınla
+on:
+  push:
+    branches: [apk-release]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: GitHub Release oluştur
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(cat release/TAG)
+          TITLE=$(cat release/TITLE)
+          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create "$TAG" release/*.apk --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file release/NOTES.md --target main --latest
