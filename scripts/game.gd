@@ -5,7 +5,7 @@ extends Node2D
 
 const COLS := 8
 const ROWS := 8
-const CELL := 116.0
+const CELL := 126.0
 const TILE_FILL := 0.88
 const SWAP_TIME := 0.14
 const CLEAR_TIME := 0.16
@@ -1711,7 +1711,10 @@ func _pop(icon: Control) -> void:
 
 func _layout() -> void:
 	var vs := get_viewport_rect().size
-	board_origin = Vector2(round((vs.x - board_size.x) * 0.5), round(max(440.0, (vs.y - board_size.y) * 0.5 + 40.0)))
+	var top_h := 350.0
+	var bottom_h := 200.0
+	var free := vs.y - top_h - bottom_h - board_size.y
+	board_origin = Vector2(round((vs.x - board_size.x) * 0.5), round(top_h + maxf(free * 0.35, 10.0)))
 	board_clip.position = board_origin
 	fx_root.position = board_origin
 	if bubble:
@@ -1816,63 +1819,95 @@ func _build_hud() -> void:
 	hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(hud_root)
 
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", make_panel_style(Color(0.13, 0.08, 0.34, 0.95), GOLD))
-	panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	panel.offset_left = 40
-	panel.offset_right = -40
-	panel.offset_top = 70
-	panel.offset_bottom = 330
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud_root.add_child(panel)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(row)
+	var top := HBoxContainer.new()
+	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top.offset_left = 20
+	top.offset_right = -20
+	top.offset_top = 46
+	top.offset_bottom = 316
+	top.add_theme_constant_override("separation", 12)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_root.add_child(top)
 
+	# Sol: hedefler
+	var goal_panel := PanelContainer.new()
+	goal_panel.add_theme_stylebox_override("panel", make_panel_style(Color("fff3d6"), GOLD, 34, 7))
+	goal_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	goal_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var goal_box := VBoxContainer.new()
-	goal_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	goal_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	goal_box.add_theme_constant_override("separation", 0)
 	goal_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	goal_box.add_child(make_label("HEDEF", 34, GOLD, 8))
+	goal_box.add_child(make_label("Hedef", 36, Color("7a4a10"), 0))
 	goal_row = HBoxContainer.new()
 	goal_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	goal_row.add_theme_constant_override("separation", 14)
+	goal_row.add_theme_constant_override("separation", 10)
 	goal_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	goal_box.add_child(goal_row)
-	row.add_child(goal_box)
+	goal_panel.add_child(goal_box)
+	top.add_child(goal_panel)
 
-	var moves_box := PanelContainer.new()
-	var msb := make_panel_style(Color("2b1a6e"), GOLD, 999, 6)
-	msb.shadow_size = 0
-	moves_box.add_theme_stylebox_override("panel", msb)
-	moves_box.custom_minimum_size = Vector2(200, 200)
-	moves_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Orta: kâşif portresi ve seviye
+	var mid := VBoxContainer.new()
+	mid.alignment = BoxContainer.ALIGNMENT_CENTER
+	mid.add_theme_constant_override("separation", -26)
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ring := PanelContainer.new()
+	var rsb := make_panel_style(Color("2b1a6e"), GOLD, 999, 8)
+	rsb.content_margin_left = 6
+	rsb.content_margin_right = 6
+	rsb.content_margin_top = 6
+	rsb.content_margin_bottom = 6
+	ring.add_theme_stylebox_override("panel", rsb)
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var portrait := TextureRect.new()
+	portrait.texture = load("res://assets/ui/portre.png")
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.custom_minimum_size = Vector2(206, 206)
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.add_child(portrait)
+	mid.add_child(ring)
+	var pill := PanelContainer.new()
+	var psb := make_panel_style(Color("5b3cc4"), GOLD, 30, 5)
+	psb.shadow_size = 0
+	psb.content_margin_top = 0
+	psb.content_margin_bottom = 2
+	pill.add_theme_stylebox_override("panel", psb)
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	level_label = make_label("Seviye 1", 34, Color.WHITE, 8)
+	pill.add_child(level_label)
+	mid.add_child(_centered(pill))
+	top.add_child(mid)
+
+	# Sağ: hamle
+	var moves_panel := PanelContainer.new()
+	moves_panel.add_theme_stylebox_override("panel", make_panel_style(Color("fff3d6"), GOLD, 34, 7))
+	moves_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	moves_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mv := VBoxContainer.new()
 	mv.alignment = BoxContainer.ALIGNMENT_CENTER
-	mv.add_theme_constant_override("separation", -18)
+	mv.add_theme_constant_override("separation", -10)
 	mv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mv.add_child(make_label("HAMLE", 30, GOLD, 8))
-	moves_label = make_label("", 88, Color.WHITE, 14)
+	mv.add_child(make_label("Hamle", 36, Color("7a4a10"), 0))
+	moves_label = make_label("", 104, Color("3a2470"), 0)
 	mv.add_child(moves_label)
-	moves_box.add_child(mv)
-	row.add_child(moves_box)
+	moves_panel.add_child(mv)
+	top.add_child(moves_panel)
 
-	var lv := VBoxContainer.new()
-	lv.custom_minimum_size = Vector2(190, 0)
-	lv.alignment = BoxContainer.ALIGNMENT_CENTER
-	lv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lv.add_child(make_label("SEVİYE", 32, GOLD, 8))
-	level_label = make_label("1", 70)
-	lv.add_child(level_label)
-	row.add_child(lv)
+	var bottom_bar := ColorRect.new()
+	bottom_bar.color = Color(0.06, 0.03, 0.18, 0.85)
+	bottom_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bottom_bar.offset_top = -190
+	bottom_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_root.add_child(bottom_bar)
 
 	var menu_btn := make_button("Menü", Color("5b3cc4"), Color("23125e"), Vector2(220, 100), 40)
-	menu_btn.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	menu_btn.offset_left = 40
+	menu_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	menu_btn.offset_left = -260
 	menu_btn.offset_top = -150
 	menu_btn.offset_bottom = -50
-	menu_btn.offset_right = 260
+	menu_btn.offset_right = -40
 	menu_btn.pressed.connect(go_menu)
 	hud_root.add_child(menu_btn)
 
@@ -1912,7 +1947,7 @@ func _build_goal_hud() -> void:
 	goal_labels.clear()
 	goal_icons.clear()
 	goal_checks.clear()
-	var icon_size := 92 if goal_order.size() <= 2 else 74
+	var icon_size := 96 if goal_order.size() <= 2 else 72
 	for k in goal_order:
 		var item := VBoxContainer.new()
 		item.add_theme_constant_override("separation", -14)
@@ -1937,7 +1972,7 @@ func _build_goal_hud() -> void:
 		chk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon.add_child(chk)
 		goal_checks[k] = chk
-		var lbl := make_label("", 42)
+		var lbl := make_label("", 40, Color("3a2470"), 0)
 		item.add_child(lbl)
 		goal_row.add_child(item)
 		goal_labels[k] = lbl
@@ -1946,8 +1981,8 @@ func _build_goal_hud() -> void:
 
 func update_hud() -> void:
 	moves_label.text = str(maxi(moves_left, 0))
-	moves_label.add_theme_color_override("font_color", Color("ff7a6b") if moves_left <= 5 else Color.WHITE)
-	level_label.text = str(level_num)
+	moves_label.add_theme_color_override("font_color", Color("e0362c") if moves_left <= 5 else Color("3a2470"))
+	level_label.text = "Seviye %d" % level_num
 	for k in goal_labels.keys():
 		var left: int = goals.get(k, 0)
 		var lbl: Label = goal_labels[k]

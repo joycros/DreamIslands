@@ -8,16 +8,16 @@
   "ay"
  ],
  "goals": {
-  "shadow": 16,
-  "yaprak": 20
+  "shadow": 24,
+  "yaprak": 30
  },
  "board": [
   "........",
   "........",
-  "..ssss..",
-  "..ssss..",
-  "..ssss..",
-  "..ssss..",
+  ".ssssss.",
+  ".ssssss.",
+  ".ssssss.",
+  ".ssssss.",
   "........",
   "........"
  ]

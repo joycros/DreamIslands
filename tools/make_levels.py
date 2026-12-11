@@ -122,14 +122,14 @@ C = {k: i for i, k in enumerate(KEYS)}
 L = []
 
 # 1 - temel kaydırma
-L.append({"name": "İlk adım", "moves": 20, "colors": ["yildiz", "kristal", "yaprak", "ay"], "goals": {"yaprak": 12},
+L.append({"name": "İlk adım", "moves": 20, "colors": ["yildiz", "kristal", "yaprak", "ay"], "goals": {"yaprak": 30},
   "board": FULL,
   "fixed": {(1, 5): C["yaprak"], (2, 5): C["yaprak"], (3, 4): C["yaprak"]},
   "tutorial": [
     {"text": "Bir taşı yanındaki taşla yer değiştir ve aynı renkten 3 taşı yan yana getir!", "swap": [[3, 4], [3, 5]], "expect": "match"},
-    {"text": "Harika! 20 hamlede 12 yaprak topla. Hamlelerin üstte yazıyor."}]})
+    {"text": "Harika! 20 hamlede 30 yaprak topla. Kalan hamlelerin sağ üstte yazıyor."}]})
 # 2 - roket
-L.append({"name": "Roket", "moves": 22, "colors": ["yildiz", "kristal", "yaprak", "ay"], "goals": {"kristal": 16},
+L.append({"name": "Roket", "moves": 22, "colors": ["yildiz", "kristal", "yaprak", "ay"], "goals": {"kristal": 35},
   "board": FULL,
   "fixed": {(2, 6): C["kristal"], (3, 6): C["kristal"], (5, 6): C["kristal"], (4, 5): C["kristal"]},
   "tutorial": [
@@ -137,32 +137,32 @@ L.append({"name": "Roket", "moves": 22, "colors": ["yildiz", "kristal", "yaprak"
     {"text": "Rokete dokun: bütün sırayı temizler!", "tap": [4, 6]},
     {"text": "Güçlendiricileri bir taşla yer değiştirerek de patlatabilirsin."}]})
 # 3 - pratik
-L.append({"name": "Gece pazarı", "moves": 22, "colors": ["yildiz", "kristal", "ay", "alev"], "goals": {"yildiz": 16, "ay": 16},
+L.append({"name": "Gece pazarı", "moves": 22, "colors": ["yildiz", "kristal", "ay", "alev"], "goals": {"yildiz": 30, "ay": 30},
   "board": FULL, "intro": "İki hedef var!"})
 # 4 - bomba
-L.append({"name": "Bomba", "moves": 22, "colors": ["yildiz", "yaprak", "ay", "alev"], "goals": {"ay": 20},
+L.append({"name": "Bomba", "moves": 22, "colors": ["yildiz", "yaprak", "ay", "alev"], "goals": {"ay": 40},
   "board": FULL,
   "fixed": {(2, 5): C["ay"], (3, 5): C["ay"], (4, 6): C["ay"], (4, 7): C["ay"], (5, 5): C["ay"]},
   "tutorial": [
     {"text": "Taşları L ya da T şeklinde eşleştir: Bomba oluşur!", "swap": [[4, 5], [5, 5]], "expect": "bomb"},
     {"text": "Bombaya dokun: çevresindeki her şeyi patlatır!", "tap": [4, 7]}]})
 # 5 - sandık
-L.append({"name": "Sandıklar", "moves": 24, "colors": ["yildiz", "kristal", "yaprak", "alev"], "goals": {"box": 12},
-  "board": ["........", "........", "........", ".BBBBBB.", ".BBBBBB.", "........", "........", "........"],
+L.append({"name": "Sandıklar", "moves": 24, "colors": ["yildiz", "kristal", "yaprak", "alev"], "goals": {"box": 16},
+  "board": ["........", "........", "........", "........", "........", "........", "BBBBBBBB", "BBBBBBBB"],
   "tutorial": [{"text": "Sandıkların yanında eşleşme yap ya da güçlendiriciyle vur. Hepsini kır!",
-                "cells": [[1, 3], [6, 4]]}]})
+                "cells": [[0, 6], [7, 7]]}]})
 # 6 - ateşböceği
-L.append({"name": "Ateşböceği", "moves": 22, "colors": ["kristal", "yaprak", "ay", "alev"], "goals": {"box": 8, "alev": 14},
-  "board": ["BB....BB", "B......B", "........", "........", "........", "........", "........", "........"],
+L.append({"name": "Ateşböceği", "moves": 22, "colors": ["kristal", "yaprak", "ay", "alev"], "goals": {"box": 10, "alev": 25},
+  "board": ["BB....BB", "B......B", "........", "........", "........", "........", "........", "B......B"],
   "fixed": {(2, 6): C["alev"], (3, 6): C["alev"], (2, 7): C["alev"], (4, 7): C["alev"]},
   "tutorial": [
     {"text": "4 taşı kare şeklinde eşleştir: Ateşböceği oluşur!", "swap": [[3, 7], [4, 7]], "expect": "firefly"},
     {"text": "Ateşböceğine dokun: uçup bir hedefi vurur!", "tap": [3, 7]}]})
 # 7
-L.append({"name": "Eski iskele", "moves": 25, "colors": ["yildiz", "kristal", "yaprak", "ay"], "goals": {"box": 12, "kristal": 18},
-  "board": ["........", "........", "C......C", "CC....CC", "........", "..BBBB..", "........", "........"]})
+L.append({"name": "Eski iskele", "moves": 25, "colors": ["yildiz", "kristal", "yaprak", "ay"], "goals": {"box": 12, "kristal": 30},
+  "board": ["........", "........", "........", "C.C..C.C", "........", "........", "........", "CCCCCCCC"]})
 # 8 - fener
-L.append({"name": "Fener", "moves": 22, "colors": ["yildiz", "kristal", "yaprak", "alev"], "goals": {"yildiz": 28},
+L.append({"name": "Fener", "moves": 22, "colors": ["yildiz", "kristal", "yaprak", "alev"], "goals": {"yildiz": 45},
   "board": FULL,
   "fixed": {(1, 6): C["yildiz"], (2, 6): C["yildiz"], (4, 6): C["yildiz"], (5, 6): C["yildiz"], (3, 5): C["yildiz"]},
   "tutorial": [
@@ -170,40 +170,40 @@ L.append({"name": "Fener", "moves": 22, "colors": ["yildiz", "kristal", "yaprak"
     {"text": "Feneri bir taşla yer değiştir: o renkteki bütün taşlar toplanır!", "swap": [[3, 6], [3, 7]]}]})
 # 9 - birleşim
 L.append({"name": "Süper birleşim", "moves": 22, "colors": ["yildiz", "yaprak", "ay", "alev"], "goals": {"box": 14},
-  "board": ["........", "BBB..BBB", "........", "........", "...rR...", "........", "BBB..BBB", "........"],
+  "board": ["........", "........", "........", "........", "...rR...", "........", "BBB..BBB", "BBBBBBBB"],
   "tutorial": [
     {"text": "İki güçlendiriciyi birbirine kaydır: süper birleşim! İki roket artı şeklinde patlar.", "swap": [[3, 4], [4, 4]]},
     {"text": "Bomba, Ateşböceği ve Fener de birleşebilir. Hepsini dene!"}]})
 # 10 - gölge
-L.append({"name": "Gölgeler", "moves": 24, "colors": ["kristal", "yaprak", "ay", "alev"], "goals": {"shadow": 24},
-  "board": ["........", "........", "........", "........", "........", "ssssssss", "ssssssss", "ssssssss"],
+L.append({"name": "Gölgeler", "moves": 24, "colors": ["kristal", "yaprak", "ay", "alev"], "goals": {"shadow": 32},
+  "board": ["........", "........", "........", "........", "ssssssss", "ssssssss", "ssssssss", "ssssssss"],
   "tutorial": [{"text": "Koyu kareler gölge. Üstlerinde eşleşme yap ya da güçlendirici patlat, ışık geri gelsin!",
-                "cells": [[0, 5], [7, 7]]}]})
+                "cells": [[0, 4], [7, 7]]}]})
 # 11
 L.append({"name": "Kayalık", "moves": 25, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"box": 16},
-  "board": ["........", "........", "..CCCC..", "..C..C..", "..C..C..", "..CCCC..", "........", "........"]})
+  "board": ["........", "........", "........", "........", "........", ".C.CC.C.", "C.C..C.C", "CCCCCCCC"]})
 # 12
-L.append({"name": "Ay ışığı", "moves": 24, "colors": ["yildiz", "kristal", "yaprak", "ay"], "goals": {"shadow": 16, "yaprak": 20},
-  "board": ["........", "........", "..ssss..", "..ssss..", "..ssss..", "..ssss..", "........", "........"]})
+L.append({"name": "Ay ışığı", "moves": 24, "colors": ["yildiz", "kristal", "yaprak", "ay"], "goals": {"shadow": 24, "yaprak": 30},
+  "board": ["........", "........", ".ssssss.", ".ssssss.", ".ssssss.", ".ssssss.", "........", "........"]})
 # 13
-L.append({"name": "Elmas ada", "moves": 23, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"kristal": 22, "alev": 22},
+L.append({"name": "Elmas ada", "moves": 23, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"kristal": 35, "alev": 35},
   "board": ["xx....xx", "x......x", "........", "........", "........", "........", "x......x", "xx....xx"]})
 # 14 - zincir
 L.append({"name": "Zincirler", "moves": 22, "colors": ["yildiz", "kristal", "ay", "alev"], "goals": {"chain": 12},
-  "board": ["........", "........", ".z.zz.z.", "........", "z.z..z.z", "........", ".z.zz.z.", "........"],
+  "board": ["........", "z.z..z.z", ".z.zz.z.", "........", "z.z..z.z", "........", ".z.zz.z.", "........"],
   "tutorial": [{"text": "Zincirli taşlar yer değiştiremez. Onları eşleşmeye kat ya da güçlendiriciyle vur!",
                 "cells": [[1, 2], [6, 6]]}]})
 # 15
 L.append({"name": "Batık gemi", "moves": 26, "colors": ["yildiz", "kristal", "yaprak", "ay"], "goals": {"chain": 8, "box": 12},
-  "board": ["........", "..zzzz..", "........", "BB....BB", "CB....BC", "........", "..zzzz..", "........"]})
+  "board": ["........", "..zzzz..", "........", "..zzzz..", "........", "........", "C.C..C.C", "BBBBBBBB"]})
 # 16
 L.append({"name": "Derin gölge", "moves": 26, "colors": ["yildiz", "kristal", "yaprak", "alev"], "goals": {"shadow": 24},
-  "board": ["........", "........", "sSssssSs", "........", "........", "sSssssSs", "sSSssSSs", "........"]})
+  "board": ["........", "........", "sSssssSs", "........", "........", "sSssssSs", "sSSssSSs", "ssssssss"]})
 # 17
 L.append({"name": "Hazine odası", "moves": 28, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"box": 14},
-  "board": ["........", "........", "........", "DD....DD", "CC....CC", "..BBBB..", "........", "........"]})
+  "board": ["........", "........", "........", "........", "B......B", "........", "C.C..C.C", "DDDDDDDD"]})
 # 18
-L.append({"name": "Sisli orman", "moves": 27, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"shadow": 16, "chain": 8, "yaprak": 15},
+L.append({"name": "Sisli orman", "moves": 27, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"shadow": 16, "chain": 8, "yaprak": 30},
   "board": ["........", ".z....z.", "..ssss..", ".zssssz.", ".zssssz.", "..ssss..", ".z....z.", "........"]})
 # 19
 L.append({"name": "Kum saati", "moves": 27, "colors": ["yildiz", "kristal", "ay", "alev"], "goals": {"box": 10, "shadow": 12},
@@ -211,6 +211,23 @@ L.append({"name": "Kum saati", "moves": 27, "colors": ["yildiz", "kristal", "ay"
 # 20 - ada muhafızı
 L.append({"name": "Ada muhafızı", "moves": 30, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"box": 12, "chain": 8, "shadow": 16},
   "board": ["z......z", ".D.DD.D.", ".zCssCz.", "..ssss..", "..ssss..", ".zCssCz.", ".B.BB.B.", "z......z"]})
+
+def starved_cells(board):
+    """Sandık altında kalıp yukarıdan hiç beslenemeyen hücreler (bölüm tasarım hatası)."""
+    ok = lambda x, y: 0 <= x < COLS and 0 <= y < ROWS and board[y][x] != 'x' and board[y][x] not in 'BCD'
+    fed = set()
+    for x in range(COLS):
+        for y in range(ROWS):
+            if board[y][x] != 'x':
+                if ok(x, y): fed.add((x, y))
+                break
+    for y in range(ROWS):
+        for x in range(COLS):
+            if not ok(x, y) or (x, y) in fed: continue
+            if any((x + dx, y - 1) in fed for dx in (-1, 0, 1)):
+                fed.add((x, y))
+    return [(x, y) for y in range(ROWS) for x in range(COLS) if ok(x, y) and (x, y) not in fed]
+
 
 if __name__ == "__main__":
     os.makedirs("levels", exist_ok=True)
@@ -229,6 +246,9 @@ if __name__ == "__main__":
                 if lv["goals"][k] != cnt[k]:
                     print(f"seviye {i}: {k} hedefi {lv['goals'][k]} -> {cnt[k]}")
                 lv["goals"][k] = cnt[k]
+        st = starved_cells(lv["board"])
+        if st:
+            print(f"UYARI seviye {i}: beslenemeyen hücreler {st}")
         if "fixed" in lv:
             lv = fill_fixed(lv, i)
         lv.pop("fixed", None)

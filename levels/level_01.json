@@ -8,7 +8,7 @@
   "ay"
  ],
  "goals": {
-  "yaprak": 12
+  "yaprak": 30
  },
  "board": [
   "........",
@@ -36,7 +36,7 @@
    "expect": "match"
   },
   {
-   "text": "Harika! 20 hamlede 12 yaprak topla. Hamlelerin üstte yazıyor."
+   "text": "Harika! 20 hamlede 30 yaprak topla. Kalan hamlelerin sağ üstte yazıyor."
   }
  ],
  "pieces": [

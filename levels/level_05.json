@@ -8,29 +8,29 @@
   "alev"
  ],
  "goals": {
-  "box": 12
+  "box": 16
  },
  "board": [
   "........",
   "........",
   "........",
-  ".BBBBBB.",
-  ".BBBBBB.",
   "........",
   "........",
-  "........"
+  "........",
+  "BBBBBBBB",
+  "BBBBBBBB"
  ],
  "tutorial": [
   {
    "text": "Sandıkların yanında eşleşme yap ya da güçlendiriciyle vur. Hepsini kır!",
    "cells": [
     [
-     1,
-     3
+     0,
+     6
     ],
     [
-     6,
-     4
+     7,
+     7
     ]
    ]
   }

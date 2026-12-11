@@ -107,42 +107,66 @@ func _build_ui() -> void:
 	layer.add_child(hud_root)
 
 	var col := VBoxContainer.new()
-	col.set_anchors_preset(Control.PRESET_FULL_RECT)
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", 18)
+	col.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	col.offset_top = 260
+	col.offset_bottom = 900
+	col.add_theme_constant_override("separation", 10)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_root.add_child(col)
-
-	var tiles := HBoxContainer.new()
-	tiles.alignment = BoxContainer.ALIGNMENT_CENTER
-	tiles.add_theme_constant_override("separation", 12)
-	for n in ["yildiz", "kristal", "yaprak", "ay", "alev"]:
-		var t := TextureRect.new()
-		t.texture = load("res://assets/tiles/%s.png" % n)
-		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		t.custom_minimum_size = Vector2(110, 110)
-		tiles.add_child(t)
-	col.add_child(tiles)
-	col.add_child(_spacer(30))
 	col.add_child(_label("Dream Islands", 150, Color("fff4c2"), 22))
 	col.add_child(_label("Lantern Quest", 86, GOLD, 16))
 	col.add_child(_label("Rüya Adaları: Fener Yolculuğu", 40, Color(1, 1, 1, 0.85), 8))
-	col.add_child(_spacer(150))
+
+	var hero := TextureRect.new()
+	hero.texture = load("res://assets/ui/portre.png")
+	hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hero.set_anchors_preset(Control.PRESET_CENTER)
+	hero.offset_left = -190
+	hero.offset_right = 190
+	hero.offset_top = -40
+	hero.offset_bottom = 340
+	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_root.add_child(hero)
 
 	var lv := Progress.next_level()
-	var play := _button("Oyna", Color("4cc93a"), Color("1d5410"), Vector2(600, 170), 84)
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	row.offset_left = 40
+	row.offset_right = -40
+	row.offset_top = -420
+	row.offset_bottom = -240
+	row.add_theme_constant_override("separation", 30)
+	hud_root.add_child(row)
+	var play := _button("Bölüm %d" % lv, Color("4cc93a"), Color("1d5410"), Vector2(0, 180), 76)
+	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	play.pressed.connect(func(): _start(Progress.next_level()))
-	col.add_child(_center(play))
-	col.add_child(_label("Seviye %d" % lv, 48, Color.WHITE, 10))
-	col.add_child(_spacer(20))
-	var levels := _button("Bölümler", Color("5b3cc4"), Color("23125e"), Vector2(480, 130), 56)
-	levels.pressed.connect(_open_levels)
-	col.add_child(_center(levels))
+	row.add_child(play)
+	var done := 0
+	for n in range(1, Progress.LEVEL_COUNT + 1):
+		if Progress.is_completed(n):
+			done += 1
+	var area := _button("Ada 1  %d/%d" % [done, Progress.LEVEL_COUNT], Color("f0a53a"), Color("7a4a10"), Vector2(0, 180), 56)
+	area.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	area.pressed.connect(_open_levels)
+	row.add_child(area)
+
+	var nav := ColorRect.new()
+	nav.color = Color("2a1a6e")
+	nav.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	nav.offset_top = -180
+	hud_root.add_child(nav)
+	var nav_line := ColorRect.new()
+	nav_line.color = GOLD
+	nav_line.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	nav_line.offset_top = -186
+	nav_line.offset_bottom = -180
+	hud_root.add_child(nav_line)
 
 	var foot := _label("Joycros", 38, Color(1, 1, 1, 0.6), 6)
 	foot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	foot.offset_top = -110
-	foot.offset_bottom = -50
+	foot.offset_top = -120
+	foot.offset_bottom = -60
 	hud_root.add_child(foot)
 	var ver := _label("v" + str(ProjectSettings.get_setting("application/config/version")), 28, Color(1, 1, 1, 0.4), 4)
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)

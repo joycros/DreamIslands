@@ -8,14 +8,14 @@
   "alev"
  ],
  "goals": {
-  "shadow": 24
+  "shadow": 32
  },
  "board": [
   "........",
   "........",
   "........",
   "........",
-  "........",
+  "ssssssss",
   "ssssssss",
   "ssssssss",
   "ssssssss"
@@ -26,7 +26,7 @@
    "cells": [
     [
      0,
-     5
+     4
     ],
     [
      7,

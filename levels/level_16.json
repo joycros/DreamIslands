@@ -8,7 +8,7 @@
   "alev"
  ],
  "goals": {
-  "shadow": 24
+  "shadow": 32
  },
  "board": [
   "........",
@@ -18,6 +18,6 @@
   "........",
   "sSssssSs",
   "sSSssSSs",
-  "........"
+  "ssssssss"
  ]
 }
