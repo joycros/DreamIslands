@@ -1,5 +1,3 @@
 Android, 64-bit. Önceki sürümün üstüne kurulur.
 
-- Ana ekranda üst çubuk: profil, altın, can, yıldız, ayarlar
-- Alt menü: Mağaza, Sıralama, Ana Ekran, Takım, Etkinlik
-- Henüz hazır olmayanlara dokununca "Çok yakında!" yazar
+- Düzeltme: v0.2.1-v0.2.3 sürümlerinde oyun ekranı dokunuşlara cevap vermiyordu
