@@ -162,7 +162,7 @@ func _ready() -> void:
 	hand = Sprite2D.new()
 	hand.texture = load("res://assets/ui/el.png")
 	# Parmak ucu düğümün tam konumunda olsun.
-	hand.offset = Vector2(95 - 26.5, 128 - 2)
+	hand.offset = Vector2(114 - 26.0, 128 - 10.0)
 	hand.scale = Vector2(0.8, 0.8)
 	hand.visible = false
 	hand.z_index = 10
