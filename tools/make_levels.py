@@ -162,18 +162,18 @@ L.append({"name": "Ateşböceği", "moves": 22, "colors": ["yildiz", "kristal", 
 L.append({"name": "Eski iskele", "moves": 25, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"box": 12, "kristal": 30},
   "board": ["........", "........", "........", "C.C..C.C", "........", "........", "........", "CCCCCCCC"]})
 # 8 - fener
-L.append({"name": "Fener", "moves": 22, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"yildiz": 45},
+L.append({"name": "Küre", "moves": 22, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"yildiz": 45},
   "board": FULL,
   "fixed": {(1, 6): C["yildiz"], (2, 6): C["yildiz"], (4, 6): C["yildiz"], (5, 6): C["yildiz"], (3, 5): C["yildiz"]},
   "tutorial": [
-    {"text": "5 taşı yan yana getir: sihirli Fener oluşur!", "swap": [[3, 5], [3, 6]], "expect": "lantern"},
-    {"text": "Feneri bir taşla yer değiştir: o renkteki bütün taşlar toplanır!", "swap": [[3, 6], [3, 7]]}]})
+    {"text": "5 taşı yan yana getir: Kâşif Küresi oluşur!", "swap": [[3, 5], [3, 6]], "expect": "lantern"},
+    {"text": "Küreyi bir taşla yer değiştir: o renkteki bütün taşlar toplanır!", "swap": [[3, 6], [3, 7]]}]})
 # 9 - birleşim
 L.append({"name": "Süper birleşim", "moves": 22, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"box": 14},
   "board": ["........", "........", "........", "........", "...rR...", "........", "BBB..BBB", "BBBBBBBB"],
   "tutorial": [
     {"text": "İki güçlendiriciyi birbirine kaydır: süper birleşim! İki roket artı şeklinde patlar.", "swap": [[3, 4], [4, 4]]},
-    {"text": "Bomba, Ateşböceği ve Fener de birleşebilir. Hepsini dene!"}]})
+    {"text": "Bomba, Ateşböceği ve Küre de birleşebilir. Hepsini dene!"}]})
 # 10 - gölge
 L.append({"name": "Gölgeler", "moves": 24, "colors": ["yildiz", "kristal", "yaprak", "ay", "alev"], "goals": {"shadow": 32},
   "board": ["........", "........", "........", "........", "ssssssss", "ssssssss", "ssssssss", "ssssssss"],
@@ -246,10 +246,10 @@ EN = {
     "Sandıkların yanında eşleşme yap ya da güçlendiriciyle vur. Hepsini kır!": "Match next to the crates or hit them with a power-up. Break them all!",
     "4 taşı kare şeklinde eşleştir: Ateşböceği oluşur!": "Match 4 gems in a square: a Firefly appears!",
     "Ateşböceğine dokun: uçup bir hedefi vurur!": "Tap the firefly: it flies off and hits a target!",
-    "5 taşı yan yana getir: sihirli Fener oluşur!": "Line up 5 gems: a magic Lantern appears!",
-    "Feneri bir taşla yer değiştir: o renkteki bütün taşlar toplanır!": "Swap the lantern with a gem: every gem of that color is collected!",
+    "5 taşı yan yana getir: Kâşif Küresi oluşur!": "Line up 5 gems: an Explorer Globe appears!",
+    "Küreyi bir taşla yer değiştir: o renkteki bütün taşlar toplanır!": "Swap the globe with a gem: every gem of that color is collected!",
     "İki güçlendiriciyi birbirine kaydır: süper birleşim! İki roket artı şeklinde patlar.": "Swipe two power-ups into each other: super combo! Two rockets blast in a cross.",
-    "Bomba, Ateşböceği ve Fener de birleşebilir. Hepsini dene!": "Bombs, Fireflies and Lanterns can combine too. Try them all!",
+    "Bomba, Ateşböceği ve Küre de birleşebilir. Hepsini dene!": "Bombs, Fireflies and Globes can combine too. Try them all!",
     "Koyu kareler gölge. Üstlerinde eşleşme yap ya da güçlendirici patlat, ışık geri gelsin!": "Dark squares are shadows. Match on them or blast a power-up to bring the light back!",
     "Zincirli taşlar yer değiştiremez. Onları eşleşmeye kat ya da güçlendiriciyle vur!": "Chained gems can't be swapped. Include them in a match or hit them with a power-up!",
 }

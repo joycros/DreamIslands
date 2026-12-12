@@ -3,6 +3,8 @@ extends Node
 
 const SAVE_PATH := "user://settings.json"
 const LANGUAGES := ["tr", "en"]
+## Dil seçme penceresinde her dil kendi adıyla görünür.
+const LANGUAGE_NAMES := {"tr": "Türkçe", "en": "English"}
 
 var music := true
 var sound := true
@@ -27,6 +29,12 @@ func apply_language() -> void:
 
 func current_language() -> String:
 	return TranslationServer.get_locale().substr(0, 2)
+
+
+func set_language(code: String) -> void:
+	language = code
+	apply_language()
+	save_settings()
 
 
 func next_language() -> void:

@@ -11,7 +11,7 @@ func _ready() -> void:
 	# Testler açılışı atlar.
 	var args := OS.get_cmdline_user_args()
 	for a in args:
-		if a == "--autotest" or a.begins_with("--balance") or a.begins_with("--tut-shot"):
+		if a == "--autotest" or a.begins_with("--balance") or a.begins_with("--tut-shot") or a.begins_with("--ui-shot"):
 			get_tree().change_scene_to_file.call_deferred("res://scenes/game.tscn")
 			return
 		if a.begins_with("--menu-shot"):

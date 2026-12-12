@@ -12,6 +12,8 @@ var popup: Control
 var popup_dim: ColorRect
 var popup_panel: Control
 var bg_tex: Texture2D
+var lives_badge: Label
+var lives_text: Label
 
 
 func _ready() -> void:
@@ -36,6 +38,17 @@ func _shot(path: String) -> void:
 	await get_tree().create_timer(0.6).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(path.replace(".png", "_settings.png"))
+	_open_language()
+	await get_tree().create_timer(0.6).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(path.replace(".png", "_lang.png"))
+	for ch in hud_root.get_children():
+		if ch is UiPopup:
+			ch.queue_free()
+	_start(8)
+	await get_tree().create_timer(0.6).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(path.replace(".png", "_start.png"))
 	get_tree().quit()
 
 
@@ -128,33 +141,20 @@ func _build_ui() -> void:
 
 	_build_top_bar(it)
 
-	# Bölüm ve Ada düğmeleri
+	# Ortada tek büyük Bölüm düğmesi, sağda fenerli Ada düğmesi.
 	var lv := Progress.next_level()
-	var row := HBoxContainer.new()
-	row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	row.offset_left = 36
-	row.offset_right = -36
-	row.offset_top = -(430 + ib)
-	row.offset_bottom = -(240 + ib)
-	row.add_theme_constant_override("separation", 26)
-	hud_root.add_child(row)
-
-	var play := _button(tr("LEVEL_BTN") % lv, "green", Vector2(0, 190), 70)
-	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var play := _button(tr("LEVEL_BTN") % lv, "green", Vector2(560, 196), 76)
+	play.position = Vector2(round((vs.x - 560) * 0.5), vs.y - (450 + ib))
+	play.size = Vector2(560, 196)
 	play.pressed.connect(func(): _start(Progress.next_level()))
-	row.add_child(play)
+	hud_root.add_child(play)
 	# Nefes alma: oyuncunun gözü buraya gitsin.
 	var breathe := play.create_tween().set_loops()
 	breathe.tween_property(play, "scale", Vector2(1.04, 1.04), 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	breathe.tween_property(play, "scale", Vector2.ONE, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	play.button_down.connect(func(): breathe.pause())
 	play.button_up.connect(func(): breathe.play())
-
-	var area := _button("", "orange", Vector2(0, 190), 56)
-	area.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	area.pressed.connect(_open_levels)
-	row.add_child(area)
-	_fill_area_button(area)
+	_build_island_button(vs, ib, play)
 
 	_build_nav(ib)
 
@@ -168,43 +168,36 @@ func _build_ui() -> void:
 	hud_root.add_child(toast)
 
 
-## Ada düğmesinin içi: başlık ve küçük ilerleme çubuğu.
-func _fill_area_button(area: Button) -> void:
-	var done := _done_count()
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	box.offset_top = 14
-	box.offset_bottom = -30
-	box.offset_left = 40
-	box.offset_right = -40
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 4)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	area.add_child(box)
-	box.add_child(_label(tr("AREA_BTN") % 1, 54, Color.WHITE, 12))
-	var track := Panel.new()
-	var ts := StyleBoxFlat.new()
-	ts.bg_color = Color("5a2a08")
-	ts.set_corner_radius_all(20)
-	track.add_theme_stylebox_override("panel", ts)
-	track.custom_minimum_size = Vector2(0, 40)
-	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(track)
-	var fill := Panel.new()
-	var fs := StyleBoxFlat.new()
-	fs.bg_color = Color("8be04e")
-	fs.set_corner_radius_all(20)
-	fill.add_theme_stylebox_override("panel", fs)
-	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fill.anchor_bottom = 1.0
-	fill.anchor_right = maxf(float(done) / Progress.LEVEL_COUNT, 0.08)
-	track.add_child(fill)
-	var cnt := _label("%d/%d" % [done, Progress.LEVEL_COUNT], 30, Color.WHITE, 8)
-	cnt.set_anchors_preset(Control.PRESET_FULL_RECT)
-	track.add_child(cnt)
+## Fenerli Ada düğmesi: kurdelede "Ada 1", köşede yakılan fener sayısı.
+func _build_island_button(vs: Vector2, ib: float, play: Control) -> void:
+	var w := 210.0
+	var tex: Texture2D = load("res://assets/ui/ada_dugme.png")
+	var h := w * tex.get_height() / tex.get_width()
+	var btn := Control.new()
+	btn.size = Vector2(w, h)
+	btn.position = Vector2(vs.x - w - 26, play.position.y + play.size.y * 0.5 - h * 0.5)
+	btn.add_child(_full(_tex_rect("res://assets/ui/ada_dugme.png")))
+	var name_l := _label(tr("AREA_BTN") % 1, 36, Color.WHITE, 9)
+	name_l.position = Vector2(0, h * 0.745)
+	name_l.size = Vector2(w, h * 0.16)
+	btn.add_child(name_l)
+	var badge := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("e0362c")
+	sb.border_color = Color.WHITE
+	sb.set_border_width_all(4)
+	sb.set_corner_radius_all(40)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	badge.add_theme_stylebox_override("panel", sb)
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_child(_label("%d/%d" % [_done_count(), Progress.LEVEL_COUNT], 32, Color.WHITE, 7))
+	badge.position = Vector2(w - 92, -6)
+	btn.add_child(badge)
+	UiKit.tactile_area(btn, _open_levels)
+	hud_root.add_child(btn)
 
 
-## Sahnede küçük hareketler: fener ışığı, ateşböcekleri, sudaki parıltılar.
 func _build_ambience(vs: Vector2) -> void:
 	var tex_size := bg_tex.get_size()
 	var sc := maxf(vs.x / tex_size.x, vs.y / tex_size.y)
@@ -371,46 +364,70 @@ func _soft_dot(c: Color) -> Texture2D:
 func _build_top_bar(it: float) -> void:
 	var bar := HBoxContainer.new()
 	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	bar.offset_left = 20
-	bar.offset_right = -20
+	bar.offset_left = 22
+	bar.offset_right = -22
 	bar.offset_top = it
-	bar.offset_bottom = it + 130
-	bar.add_theme_constant_override("separation", 8)
+	bar.offset_bottom = it + 150
+	bar.add_theme_constant_override("separation", 14)
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_root.add_child(bar)
 
+	# Kare profil: yuvarlak köşeli altın çerçeve, içinde kâşifin yüzü.
 	var avatar := Control.new()
-	avatar.custom_minimum_size = Vector2(130, 130)
-	var pic := _full(_tex_rect("res://assets/ui/portre.png"))
-	pic.offset_left = 18
-	pic.offset_top = 18
-	pic.offset_right = -18
-	pic.offset_bottom = -18
-	avatar.add_child(pic)
-	var fr := TextureRect.new()
-	fr.texture = UiKit.PORTRAIT_FRAME
-	fr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	fr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	avatar.add_child(_full(fr))
+	avatar.custom_minimum_size = Vector2(150, 150)
+	var clip := Panel.new()
+	var csb := StyleBoxFlat.new()
+	csb.bg_color = Color("4a24a0")
+	csb.set_corner_radius_all(30)
+	clip.add_theme_stylebox_override("panel", csb)
+	clip.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var cl := _full(clip)
+	cl.offset_left = 16
+	cl.offset_top = 16
+	cl.offset_right = -16
+	cl.offset_bottom = -16
+	avatar.add_child(cl)
+	var face := _tex_rect("res://assets/ui/profil_yuz.png")
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	clip.add_child(_full(face))
+	avatar.add_child(_full(_tex_rect("res://assets/ui/profil_cerceve.png")))
 	UiKit.tactile_area(avatar, _soon)
 	bar.add_child(avatar)
 
 	bar.add_child(_pill("res://assets/ui/altin.png", "1000", true))
-	bar.add_child(_pill("res://assets/ui/kalp.png", tr("FULL"), false, "5"))
-	bar.add_child(_pill("res://assets/ui/yildiz.png", str(_done_count()), false))
+	var heart := _pill("res://assets/ui/kalp.png", "", false, str(Progress.lives))
+	bar.add_child(heart)
+	lives_badge = heart.get_node("Badge")
+	lives_text = heart.get_node("Text")
+	_update_lives()
+	var t := Timer.new()
+	t.wait_time = 1.0
+	t.autostart = true
+	t.timeout.connect(_update_lives)
+	add_child(t)
 
 	var gear := Control.new()
-	gear.custom_minimum_size = Vector2(116, 116)
+	gear.custom_minimum_size = Vector2(128, 128)
 	gear.add_child(_full(_tex_rect("res://assets/ui/btn_ayar.png")))
 	UiKit.tactile_area(gear, _open_settings)
 	bar.add_child(gear)
 
 
+## Can: kalbin içinde sayı; eksikse yanında geri sayım.
+func _update_lives() -> void:
+	Progress.refresh_lives()
+	lives_badge.text = str(Progress.lives)
+	if Progress.lives >= Progress.MAX_LIVES:
+		lives_text.text = tr("FULL")
+	else:
+		lives_text.text = UiKit.clock(Progress.seconds_to_next_life())
+
+
 func _pill(icon_path: String, text: String, plus: bool, badge := "") -> Control:
 	var c := Control.new()
-	c.custom_minimum_size = Vector2(220, 100)
+	c.custom_minimum_size = Vector2(250, 110)
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var bg := NinePatchRect.new()
 	bg.texture = load("res://assets/ui/hap.png")
@@ -419,45 +436,45 @@ func _pill(icon_path: String, text: String, plus: bool, badge := "") -> Control:
 	bg.patch_margin_top = 40
 	bg.patch_margin_bottom = 40
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.offset_left = 40
-	bg.offset_top = 18
-	bg.offset_bottom = -12
+	bg.offset_left = 50
+	bg.offset_top = 24
+	bg.offset_bottom = -14
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.add_child(bg)
-	var lbl := _label(text, 40, Color.WHITE, 10)
+	var lbl := _label(text, 42, Color.WHITE, 10)
+	lbl.name = "Text"
 	lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
-	lbl.offset_left = 80
-	lbl.offset_top = 14
-	lbl.offset_right = -14 if not plus else -56
-	lbl.offset_bottom = -10
+	lbl.offset_left = 100
+	lbl.offset_top = 20
+	lbl.offset_right = -18
+	lbl.offset_bottom = -12
 	c.add_child(lbl)
 	var icon := _tex_rect(icon_path)
-	icon.position = Vector2(0, 4)
-	icon.size = Vector2(92, 92)
+	icon.position = Vector2(0, 0)
+	icon.size = Vector2(110, 110)
 	c.add_child(icon)
 	if badge != "":
-		var b := _label(badge, 38, Color.WHITE, 8)
-		b.position = Vector2(0, 4)
-		b.size = Vector2(92, 86)
+		var b := _label(badge, 46, Color.WHITE, 9)
+		b.name = "Badge"
+		b.position = Vector2(0, 2)
+		b.size = Vector2(110, 100)
 		c.add_child(b)
 	if plus:
-		var pb := PanelContainer.new()
+		# Yeşil "+" rozeti: altın simgesinin sol alt köşesinde.
+		var pb := Panel.new()
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color("4cc93a")
-		sb.border_color = Color("1d5410")
+		sb.border_color = Color.WHITE
 		sb.set_border_width_all(4)
-		sb.set_corner_radius_all(999)
-		sb.content_margin_left = 8
-		sb.content_margin_right = 8
-		sb.content_margin_bottom = 4
+		sb.set_corner_radius_all(30)
 		pb.add_theme_stylebox_override("panel", sb)
 		pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pb.add_child(_label("+", 48, Color.WHITE, 10))
-		pb.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-		pb.offset_left = -62
-		pb.offset_right = -14
-		pb.offset_top = -24
-		pb.offset_bottom = 34
+		pb.position = Vector2(-4, 62)
+		pb.size = Vector2(52, 52)
+		var pl := _label("+", 46, Color.WHITE, 8)
+		pl.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pl.offset_top = -6
+		pb.add_child(pl)
 		c.add_child(pb)
 	UiKit.tactile_area(c, _soon)
 	return c
@@ -528,9 +545,12 @@ func _soon() -> void:
 	t2.tween_property(toast, "modulate:a", 0.0, 0.3)
 
 
+## Bölüm giriş penceresini açar; Oyna'ya basılınca oyuna geçer.
 func _start(n: int) -> void:
-	Progress.current = n
-	UiKit.go_scene(self, "res://scenes/game.tscn")
+	_close_popup()
+	LevelStart.open(hud_root, n, func():
+		Progress.current = n
+		UiKit.go_scene(self, "res://scenes/game.tscn"))
 
 
 # ---------------------------------------------------------------- pencereler
@@ -621,15 +641,39 @@ func _open_settings() -> void:
 	row.add_child(_toggle("SET_VIBRATION", "titresim", func(): return Settings.vibration, func(on): Settings.vibration = on))
 
 	var lang := _button("%s: %s" % [tr("SET_LANGUAGE"), tr("LANG_NAME")], "purple", Vector2(560, 130), 40)
-	lang.pressed.connect(func():
-		Settings.next_language()
-		get_tree().reload_current_scene())
+	lang.pressed.connect(_open_language)
 	v.add_child(_center(lang))
 	var privacy := _button(tr("SET_PRIVACY"), "orange", Vector2(560, 124), 36)
 	privacy.pressed.connect(_soon)
 	v.add_child(_center(privacy))
 	var ver := _label(tr("SET_VERSION") % str(ProjectSettings.get_setting("application/config/version")) + "  ·  Joycros", 32, Color("7a4a10"), 0)
 	v.add_child(ver)
+
+
+## Dil seçme penceresi: her dil kendi adıyla, seçili olanın yanında tik.
+func _open_language() -> void:
+	_close_popup()
+	var p := UiPopup.open(hud_root, tr("LANGUAGE_TITLE"), 760.0)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 22)
+	p.body.add_child(list)
+	var cur := Settings.current_language()
+	for code in Settings.LANGUAGES:
+		var row := Control.new()
+		row.custom_minimum_size = Vector2(600, 130)
+		var b := _button(Settings.LANGUAGE_NAMES[code], "green" if code == cur else "purple", Vector2(600, 130), 48)
+		b.pressed.connect(func():
+			p.close()
+			if code != cur:
+				Settings.set_language(code)
+				get_tree().reload_current_scene())
+		row.add_child(b)
+		if code == cur:
+			var tick := _tex_rect("res://assets/ui/tamam.png")
+			tick.position = Vector2(500, 20)
+			tick.size = Vector2(80, 80)
+			row.add_child(tick)
+		list.add_child(_center(row))
 
 
 ## Aç/kapa simgesi: dokununca değişir ve kaydedilir.

@@ -8,6 +8,22 @@ const LEVEL_COUNT := 20
 ## Test sürümlerinde bütün bölümler açık olsun diye. Yayından önce false yapılacak.
 const DEV_UNLOCK_ALL := true
 
+## Can sistemi: en fazla 5 can, her 30 dakikada bir can dolar.
+const MAX_LIVES := 5
+const LIFE_SECONDS := 1800
+## Bölüm başı güçlendiricileri bu bölümden itibaren açılır.
+const BOOSTER_UNLOCK := 6
+const BOOSTER_KEYS := ["globe", "bomb", "rocket"]
+
+var lives := MAX_LIVES
+## Dolmakta olan canın sayılmaya başladığı an (Unix saniye). Canlar doluyken 0.
+var life_ts := 0
+var boosters := {"globe": 3, "bomb": 3, "rocket": 3}
+## Bir sonraki bölüm başında tahtaya konacak güçlendiriciler (giriş penceresinde seçilir).
+var start_boosters: Array = []
+## Menü açılınca bu bölümün giriş penceresi açılsın (0 = açılmasın).
+var open_level_popup := 0
+
 var unlocked := 1
 var completed := {}
 var current := 1
@@ -17,6 +33,49 @@ var updated_at := 0
 
 func _ready() -> void:
 	load_progress()
+
+
+func _now() -> int:
+	return int(Time.get_unix_time_from_system())
+
+
+## Geçen süreye göre dolan canları ekler.
+func refresh_lives() -> void:
+	if lives >= MAX_LIVES:
+		lives = MAX_LIVES
+		life_ts = 0
+		return
+	if life_ts <= 0:
+		life_ts = _now()
+	var gained := (_now() - life_ts) / LIFE_SECONDS
+	if gained > 0:
+		lives = mini(MAX_LIVES, lives + gained)
+		life_ts += gained * LIFE_SECONDS
+		if lives >= MAX_LIVES:
+			life_ts = 0
+		save_progress()
+
+
+func lose_life() -> void:
+	refresh_lives()
+	if lives >= MAX_LIVES:
+		life_ts = _now()
+	lives = maxi(0, lives - 1)
+	save_progress()
+
+
+## Bir sonraki cana kalan saniye (canlar doluysa 0).
+func seconds_to_next_life() -> int:
+	refresh_lives()
+	if lives >= MAX_LIVES:
+		return 0
+	return maxi(0, life_ts + LIFE_SECONDS - _now())
+
+
+func use_boosters(keys: Array) -> void:
+	for k in keys:
+		boosters[k] = maxi(0, int(boosters.get(k, 0)) - 1)
+	save_progress()
 
 
 func is_unlocked(n: int) -> bool:
@@ -46,6 +105,9 @@ func save_progress() -> void:
 			"updated_at": updated_at,
 			"unlocked": unlocked,
 			"completed": completed.keys(),
+			"lives": lives,
+			"life_ts": life_ts,
+			"boosters": boosters,
 		}))
 
 
@@ -63,3 +125,10 @@ func load_progress() -> void:
 	completed.clear()
 	for k in data.get("completed", []):
 		completed[str(k)] = true
+	lives = clampi(int(data.get("lives", MAX_LIVES)), 0, MAX_LIVES)
+	life_ts = int(data.get("life_ts", 0))
+	var bs = data.get("boosters", {})
+	if typeof(bs) == TYPE_DICTIONARY:
+		for k in BOOSTER_KEYS:
+			boosters[k] = maxi(0, int(bs.get(k, boosters[k])))
+	refresh_lives()

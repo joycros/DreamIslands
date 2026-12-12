@@ -38,3 +38,15 @@ SET_LANGUAGE,Dil,Language
 SET_PRIVACY,Gizlilik Politikası,Privacy Policy
 SET_VERSION,Sürüm %s,Version %s
 LANG_NAME,Türkçe,English
+BOOSTERS_PICK,Güçlendiricileri Seç,Select Boosters
+BOOSTERS_LOCKED,Güçlendiriciler %d. bölümde açılır,Boosters unlock at level %d
+BTN_PLAY,Oyna,Play
+NO_LIVES_TITLE,Can Kalmadı,Out of Lives
+NEXT_LIFE,Yeni can: %s,Next life: %s
+BTN_OK,Tamam,OK
+QUIT_TITLE,Bölümden Çıkılsın mı?,Quit Level?
+QUIT_TEXT,1 canın kaybolacak!,You will lose 1 life!
+BTN_GIVE_UP,Vazgeç,Give Up
+UNLOCK_AT,%d. bölümde açılır,Unlocks at level %d
+SLOT_LEVEL,B%d,L%d
+LANGUAGE_TITLE,Dil,Language

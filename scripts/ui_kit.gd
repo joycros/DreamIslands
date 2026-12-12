@@ -6,11 +6,13 @@ const BUTTONS := {
 	"green": preload("res://assets/ui/btn_yesil.png"),
 	"orange": preload("res://assets/ui/btn_turuncu.png"),
 	"purple": preload("res://assets/ui/btn_mor.png"),
+	"red": preload("res://assets/ui/btn_kirmizi.png"),
 }
 const OUTLINES := {
 	"green": Color("1d5410"),
 	"orange": Color("7a3a08"),
 	"purple": Color("2e0f6e"),
+	"red": Color("6e0a0a"),
 }
 const PANEL := preload("res://assets/ui/panel_a.png")
 const PORTRAIT_FRAME := preload("res://assets/ui/portre_cerceve.png")
@@ -176,3 +178,56 @@ static func go_scene(from: Node, path: String) -> void:
 	tw.tween_interval(0.05)
 	tw.tween_property(cover, "color:a", 0.0, 0.25)
 	tw.tween_callback(layer.queue_free)
+
+
+# ---------------------------------------------------------------- ortak parçalar
+
+## Ortalanmış, dış çizgili yazı.
+static func label(text: String, size: int, col := Color.WHITE, outline := 10, outline_col := Color("2a1458")) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	if outline > 0:
+		l.add_theme_color_override("font_outline_color", outline_col)
+		l.add_theme_constant_override("outline_size", outline)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+## Dokunsal, dokulu düğme.
+static func button(text: String, kind: String, size: Vector2, font: int) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = size
+	b.add_theme_font_size_override("font_size", font)
+	style_button(b, kind)
+	tactile(b)
+	return b
+
+
+## Resimden dokunsal düğme (ayar menüsü, kapatma vb.).
+static func image_button(path: String, size: Vector2, on_tap: Callable) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = size
+	c.size = size
+	var t := TextureRect.new()
+	t.texture = load(path)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.set_anchors_preset(Control.PRESET_FULL_RECT)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.name = "Tex"
+	c.add_child(t)
+	tactile_area(c, on_tap)
+	return c
+
+
+## Kalan süreyi "12:34" ya da "1:02:03" biçiminde yazar.
+static func clock(sec: int) -> String:
+	sec = maxi(sec, 0)
+	if sec >= 3600:
+		return "%d:%02d:%02d" % [sec / 3600, (sec / 60) % 60, sec % 60]
+	return "%d:%02d" % [sec / 60, sec % 60]
