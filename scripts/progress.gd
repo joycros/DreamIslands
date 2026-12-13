@@ -42,6 +42,8 @@ var stars := {}
 ## Görülen tanıtım/öğretici ekranları.
 var seen := {}
 var player_id := ""
+## Ana sayfada verilecek güçlendirici hediyesi ("" = yok).
+var pending_gift := ""
 var unlocked := 1
 var completed := {}
 var current := 1
@@ -174,6 +176,7 @@ func save_progress() -> void:
 			"stars": stars,
 			"seen": seen.keys(),
 			"player_id": player_id,
+			"pending_gift": pending_gift,
 		}))
 
 
@@ -209,4 +212,5 @@ func load_progress() -> void:
 	for k in data.get("seen", []):
 		seen[str(k)] = true
 	player_id = str(data.get("player_id", ""))
+	pending_gift = str(data.get("pending_gift", ""))
 	refresh_lives()

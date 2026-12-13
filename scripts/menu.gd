@@ -21,6 +21,14 @@ var settings_page: Control
 func _ready() -> void:
 	randomize()
 	_build_ui()
+	# Açılış bölümünü geçmiş ama hediyesini almamış oyunculara da verilir.
+	if Progress.pending_gift == "":
+		for k in Progress.GAME_BOOSTERS:
+			if Progress.unlocked > Progress.GAME_BOOSTER_LEVEL[k] and not Progress.was_seen("gift_" + k):
+				Progress.pending_gift = k
+				break
+	if Progress.pending_gift != "":
+		_show_gift.call_deferred(Progress.pending_gift)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--menu-shot="):
 			_shot(a.substr(12))
@@ -672,6 +680,29 @@ func _open_levels() -> void:
 			b.add_child(stars)
 		grid.add_child(b)
 	v.add_child(_center(grid))
+
+
+## Güçlendiricinin açıldığı bölüm bitince: ana sayfada "Hediye!" penceresi, x3.
+func _show_gift(k: String) -> void:
+	await get_tree().create_timer(0.5).timeout
+	var g := UiPopup.open(hud_root, tr("GIFT_TITLE"), 820, false)
+	var icon := _tex_rect(Shop.GB_TEX[k])
+	icon.custom_minimum_size = Vector2(300, 300)
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var tw := icon.create_tween().set_loops()
+	icon.pivot_offset = Vector2(150, 150)
+	tw.tween_property(icon, "scale", Vector2(1.08, 1.08), 0.5).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(icon, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_SINE)
+	g.body.add_child(UiPopup.centered(icon))
+	g.body.add_child(UiKit.label(tr("BNAME_" + k.to_upper()) + "  x3", 64, Color("ffd23f"), 12, Color("6a3a00")))
+	var ok := UiKit.button(tr("BTN_CLAIM"), "green", Vector2(500, 150), 54)
+	ok.pressed.connect(func():
+		Progress.game_boosters[k] = Progress.game_boosters.get(k, 0) + 3
+		Progress.mark_seen("gift_" + k)
+		Progress.pending_gift = ""
+		Progress.save_progress()
+		g.close())
+	g.body.add_child(UiPopup.centered(ok))
 
 
 ## Tam ekran ayarlar sayfası: başlık şeridi, ses düğmeleri, bildirimler, dil, kayıt, destek, gizlilik, oyuncu no.

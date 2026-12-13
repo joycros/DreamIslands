@@ -48,56 +48,70 @@ func _ready() -> void:
 	card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(card)
-	var cy := vs.y * 0.44
+	var cy := vs.y * 0.45
 	match tip["kind"]:
 		"make":
-			_title(card, tr(tip["title"]), cy - 470)
 			var cells: Array = tip["cells"]
-			var gs := 120.0
+			var gs := 150.0
 			var maxx := 0
 			var maxy := 0
 			for c in cells:
 				maxx = maxi(maxx, c[0])
 				maxy = maxi(maxy, c[1])
+			var block_h := (maxy + 1) * gs
+			# Dikeyde ortalanmış sütun: başlık, taşlar, ok, özel taş, ad.
+			var total := 120.0 + 40.0 + block_h + 40.0 + 120.0 + 300.0 + 30.0 + 110.0
+			var y := cy - total * 0.5
+			_title(card, tr(tip["title"]), y, Color("ffd23f"), 92)
+			y += 120.0 + 40.0
 			var ox := vs.x * 0.5 - (maxx + 1) * gs * 0.5
-			var oy := cy - 330 - (maxy) * gs * 0.5 + (0 if maxy == 0 else 40)
 			var i := 0
 			for c in cells:
-				var g := _img(card, GEM[tip["gem"]], gs * 0.92, Vector2(ox + (c[0] + 0.5) * gs, oy + c[1] * gs))
+				var g := _img(card, GEM[tip["gem"]], gs * 0.92, Vector2(ox + (c[0] + 0.5) * gs, y + (c[1] + 0.5) * gs))
 				_pop_in(g, 0.08 * i)
 				i += 1
-			var arrow := Tutor.arrow_node(90.0)
-			arrow.position = Vector2(vs.x * 0.5, cy + 10 + (maxy * gs * 0.5 if maxy > 0 else 0.0) - 60)
+			y += block_h + 40.0
+			var arrow := Tutor.arrow_node(100.0)
+			arrow.position = Vector2(vs.x * 0.5, y + 105.0)
 			card.add_child(arrow)
-			var res := _img(card, tip["result"], 290, Vector2(vs.x * 0.5, cy + 180 + (maxy * 40)))
+			y += 120.0
+			var res := _img(card, tip["result"], 300, Vector2(vs.x * 0.5, y + 150.0))
 			_pop_in(res, 0.08 * i + 0.15)
-			_title(card, "= " + tr(tip["name"]), cy + 360 + maxy * 40, Color.WHITE, 78)
+			y += 300.0 + 30.0
+			_title(card, "= " + tr(tip["name"]), y, Color.WHITE, 84)
 		"combo":
-			_title(card, tr(tip["title"]), cy - 470)
-			var a := _img(card, tip["a"], 230, Vector2(vs.x * 0.5 - 170, cy - 170))
-			var b := _img(card, tip["b"], 230, Vector2(vs.x * 0.5 + 170, cy - 170))
+			var total2 := 120.0 + 60.0 + 260.0 + 40.0 + 120.0 + 40.0 + 220.0
+			var y2 := cy - total2 * 0.5
+			_title(card, tr(tip["title"]), y2, Color("ffd23f"), 92)
+			y2 += 180.0
+			var a := _img(card, tip["a"], 250, Vector2(vs.x * 0.5 - 190, y2 + 130))
+			var b := _img(card, tip["b"], 250, Vector2(vs.x * 0.5 + 190, y2 + 130))
 			_pop_in(a, 0.0)
 			_pop_in(b, 0.15)
-			_title(card, "+", cy - 230, Color("ffd23f"), 110)
-			var arrow := Tutor.arrow_node(90.0)
-			arrow.position = Vector2(vs.x * 0.5, cy + 60)
-			card.add_child(arrow)
-			_title(card, tr(tip["name"]), cy + 150, Color.WHITE, 66, vs.x - 140)
+			_title(card, "+", y2 + 130 - 75, Color("ffd23f"), 115)
+			y2 += 300.0
+			var arrow2 := Tutor.arrow_node(100.0)
+			arrow2.position = Vector2(vs.x * 0.5, y2 + 105.0)
+			card.add_child(arrow2)
+			y2 += 160.0
+			_title(card, tr(tip["name"]), y2, Color.WHITE, 72, vs.x - 120)
 		"rocket_dir":
 			var rp := "res://assets/specials/roket.png"
-			var size := 190.0
-			var gap := 260.0
-			var r1 := _img(card, rp, size, Vector2(vs.x * 0.5 - gap, cy - 330))
-			var r2 := _img(card, rp, size, Vector2(vs.x * 0.5 + gap, cy - 330))
+			var size := 230.0
+			var gap := 300.0
+			var ry := cy - 330.0
+			var r1 := _img(card, rp, size, Vector2(vs.x * 0.5 - gap, ry))
+			var r2 := _img(card, rp, size, Vector2(vs.x * 0.5 + gap, ry))
 			r2.rotation = PI / 2
 			_pop_in(r1, 0.0)
 			_pop_in(r2, 0.15)
-			_title(card, tr("TIP_OR"), cy - 330 - 40, Color("ffd23f"), 56)
+			# "YA DA" iki roketin tam ortasında, dikeyde de ortalı.
+			_title(card, tr("TIP_OR"), ry - 64 * 0.65, Color("ffd23f"), 64)
 			_puf(card, Vector2(vs.x * 0.5, cy + 30))
-			_title(card, tr(tip["text"]), cy + 250, Color.WHITE, 66, vs.x - 140)
+			_title(card, tr(tip["text"]), cy + 270, Color.WHITE, 76, vs.x - 120)
 		_:
-			_puf(card, Vector2(vs.x * 0.5, cy - 150))
-			_title(card, tr(tip["text"]), cy + 120, Color.WHITE, 62, vs.x - 140)
+			_puf(card, Vector2(vs.x * 0.5, cy - 170))
+			_title(card, tr(tip["text"]), cy + 110, Color.WHITE, 72, vs.x - 120)
 	var load_l := UiKit.label(tr("LOADING"), 46, Color("e6d2ff"), 8)
 	load_l.position = Vector2(0, vs.y - UiKit.bottom_inset(get_viewport()) - 230)
 	load_l.size = Vector2(vs.x, 70)
@@ -152,7 +166,8 @@ func _title(parent: Control, text: String, y: float, col := Color("ffd23f"), siz
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if w > 0 else TextServer.AUTOWRAP_OFF
 	var ww := w if w > 0 else vs.x
 	l.position = Vector2((vs.x - ww) * 0.5, y)
-	l.size = Vector2(ww, size * 1.3)
+	l.size = Vector2(ww, size * (2.8 if w > 0 else 1.3))
+	l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	parent.add_child(l)
 	return l
 

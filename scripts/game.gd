@@ -349,6 +349,9 @@ func _ready() -> void:
 								player_tap(act["a"])
 							acts_done += 1
 							break
+				if OS.get_environment("RT_FULL") != "":
+					await _wait(14.0)
+					print("RTSIM bonus sonrasi tamam")
 				print("RTSIM kare: en uzun %.1f ms, 4 ms ustu %d kez" % [tick_max / 1000.0, tick_slow])
 				print("RTSIM seviye %d: bitti=%s kazandi=%s hamle_kaldi=%d eylem=%d hata=%d sure=%.1f" % [lv, game_over, _all_goals_done() or gold_level, moves_left, acts_done, errs, (Time.get_ticks_msec() - t0) / 1000.0])
 				get_tree().quit()
@@ -471,6 +474,15 @@ func _ready() -> void:
 				for i in 8:
 					await _wait(0.07)
 					await _snap(gp.replace(".png", "_%d.png" % i))
+				get_tree().quit()
+				return
+			if a.begins_with("--tip-shot="):
+				var tp := a.substr(11)
+				for i in 8:
+					var ts := TipScreen.show_for(top_layer, i + 1)
+					await _wait(1.2)
+					await _snap(tp.replace(".png", "_%d.png" % i))
+					ts.queue_free()
 				get_tree().quit()
 				return
 			if a.begins_with("--fx-shot="):
@@ -2408,15 +2420,8 @@ func _rt_gravity() -> void:
 				if gold_level and randf() < 0.14:
 					color[x][sy] = -1
 					special[x][sy] = Sp.GOLD
+				# Yeni taş her zaman yukarıdan düşerek gelir (sütunun ilk karesi tahtanın ortasında olsa bile).
 				var start := cell_pos(s_) - Vector2(0, CELL)
-				if sy > 0:
-					var pn := _make_piece_node(s_, cell_pos(s_))
-					pn.scale = Vector2.ZERO
-					pn.create_tween().tween_property(pn, "scale", base_scale(), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-					piece_node[x][sy] = pn
-					rt_lock_cell(s_, 0.16)
-					changed = true
-					continue
 				# Aynı sütunda yukarıdan gelen taşın arkasından, araya boşluk bırakmadan.
 				var below = piece_node[x][sy + 1] if sy + 1 < ROWS else null
 				if below != null and rt_moving.has(below):
@@ -2668,7 +2673,7 @@ func apply_gravity() -> void:
 					if gold_level and randf() < 0.14:
 						color[x][sy] = -1
 						special[x][sy] = Sp.GOLD
-					if sy == 0:
+					if true:
 						# Tahtanın üstünden, sıraya girerek gelir.
 						var above := 1
 						for k in paths.keys():
@@ -4491,30 +4496,12 @@ func _show_result() -> void:
 	ct.tween_method(func(v: int): score_l.text = tr("SCORE") % v, 0, score, 0.7)
 
 
-## Sonuçtan sonra: hediye varsa göster, sonra ana sayfa.
+## Sonuçtan sonra ana sayfa. Güçlendiricinin açıldığı bölüm bitince ana sayfada "x3" hediyesi bekler.
 func _after_result() -> void:
-	var gift := ""
-	if level_num == 12 and not Progress.was_seen("gift_asa"):
-		gift = "asa"
-	elif level_num == 17 and not Progress.was_seen("gift_ok"):
-		gift = "ok"
-	if gift != "":
-		Progress.mark_seen("gift_" + gift)
-		Progress.game_boosters[gift] = Progress.game_boosters.get(gift, 0) + 3
-		Progress.save_progress()
-		await _wait(0.3)
-		var g := UiPopup.open(hud_root, tr("GIFT_TITLE"), 820, false)
-		var icon := TextureRect.new()
-		icon.texture = load(GB_TEX[gift])
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.custom_minimum_size = Vector2(280, 280)
-		g.body.add_child(UiPopup.centered(icon))
-		g.body.add_child(UiKit.label(tr("BNAME_" + gift.to_upper()) + "  x3", 64, Color("ffd23f"), 12, Color("6a3a00")))
-		var ok := UiKit.button(tr("BTN_CLAIM"), "green", Vector2(500, 150), 54)
-		ok.pressed.connect(go_menu)
-		g.body.add_child(UiPopup.centered(ok))
-		return
+	for k in Progress.GAME_BOOSTERS:
+		if Progress.GAME_BOOSTER_LEVEL[k] == level_num and not Progress.was_seen("gift_" + k):
+			Progress.pending_gift = k
+			Progress.save_progress()
 	go_menu()
 
 
