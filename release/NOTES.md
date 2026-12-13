@@ -1,7 +1,6 @@
-## Dream Islands: Lantern Quest v0.6.1
+## Dream Islands: Lantern Quest v0.6.2
 
-- Küre + özel taş birleşimi Royal Match gibi: iki taş birleşip parlıyor, küre ışık saçarak büyüyor
-- Kalın, parlak ışınlar aynı anda birçok taşa uzanıyor, taşlar parlayarak dönüşüyor
-- Küre beyaz bir patlamayla sönüyor, dönüşen roketler hep birlikte ateşleniyor
-- Işık efektleri artık parlayan (eklemeli) ışık; roket izleri daha uzun ve kalın
-- "Süper!" yazısı kaldırıldı, birleşimde bekleme yok
+- Bonus turunda dönüşen roket ve bombalar Royal Match gibi neredeyse aynı anda patlıyor; tahta bu sırada yeni taşlarla dolmaya devam ediyor
+- Bonus yıldızları daha hızlı uçuyor
+- Bölüm başında taşlar önce görünüp sonra yeniden düşmüyor; tahta boş kayıp gelir, taşlar bir kez düşer
+- Ekran sarsıntıları üst üste binip titreme yapmıyor; tek ve yumuşak sönen bir sarsıntı
