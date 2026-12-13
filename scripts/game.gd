@@ -1742,6 +1742,10 @@ func apply_gravity() -> void:
 					continue
 				for dx in [-1, 1]:
 					var src := Vector2i(x + dx, y - 1)
+					# İki engelin köşesinden sızma yok: yandaki kare engelse çapraz kayma olmaz.
+					var side := Vector2i(x + dx, y)
+					if not is_cell(side) or box[side.x][side.y] > 0:
+						continue
 					if is_movable(src) and not moved.has(src):
 						_move_piece(src, c)
 						moved[c] = true
@@ -1793,6 +1797,9 @@ func _could_fill(c: Vector2i) -> bool:
 	if _column_fed(c):
 		return true
 	for dx in [-1, 1]:
+		var side := Vector2i(c.x + dx, c.y)
+		if not is_cell(side) or box[side.x][side.y] > 0:
+			continue
 		if is_movable(Vector2i(c.x + dx, c.y - 1)):
 			return true
 	return false
