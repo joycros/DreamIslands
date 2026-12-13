@@ -14,6 +14,8 @@ var popup_panel: Control
 var bg_tex: Texture2D
 var lives_badge: Label
 var lives_text: Label
+var coin_text: Label
+var settings_page: Control
 
 
 func _ready() -> void:
@@ -56,6 +58,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if popup:
 			_close_popup()
+		elif settings_page:
+			_close_settings()
 		else:
 			get_tree().quit()
 
@@ -267,7 +271,7 @@ func _build_ambience(vs: Vector2) -> void:
 func _build_characters(vs: Vector2, ib: float) -> void:
 	var ktex: Texture2D = load("res://assets/ui/kasif.png")
 	var ptex: Texture2D = load("res://assets/ui/puf.png")
-	var feet_y := vs.y - (430.0 + ib) + 30.0
+	var feet_y := vs.y - (450.0 + ib) - 14.0
 	var kh := clampf(feet_y - vs.y * 0.42, 560.0, 820.0)
 	var ks := kh / ktex.get_size().y
 
@@ -367,7 +371,7 @@ func _build_top_bar(it: float) -> void:
 	bar.offset_left = 22
 	bar.offset_right = -22
 	bar.offset_top = it
-	bar.offset_bottom = it + 150
+	bar.offset_bottom = it + 176
 	bar.add_theme_constant_override("separation", 14)
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -375,7 +379,7 @@ func _build_top_bar(it: float) -> void:
 
 	# Kare profil: yuvarlak köşeli altın çerçeve, içinde kâşifin yüzü.
 	var avatar := Control.new()
-	avatar.custom_minimum_size = Vector2(150, 150)
+	avatar.custom_minimum_size = Vector2(176, 176)
 	var clip := Panel.new()
 	var csb := StyleBoxFlat.new()
 	csb.bg_color = Color("4a24a0")
@@ -396,7 +400,9 @@ func _build_top_bar(it: float) -> void:
 	UiKit.tactile_area(avatar, _soon)
 	bar.add_child(avatar)
 
-	bar.add_child(_pill("res://assets/ui/altin.png", "1000", true))
+	var coin := _pill("res://assets/ui/altin.png", str(Progress.coins), true)
+	coin_text = coin.get_node("Text")
+	bar.add_child(coin)
 	var heart := _pill("res://assets/ui/kalp.png", "", false, str(Progress.lives))
 	bar.add_child(heart)
 	lives_badge = heart.get_node("Badge")
@@ -419,6 +425,8 @@ func _build_top_bar(it: float) -> void:
 func _update_lives() -> void:
 	Progress.refresh_lives()
 	lives_badge.text = str(Progress.lives)
+	if coin_text:
+		coin_text.text = str(Progress.coins)
 	if Progress.lives >= Progress.MAX_LIVES:
 		lives_text.text = tr("FULL")
 	else:
@@ -456,25 +464,45 @@ func _pill(icon_path: String, text: String, plus: bool, badge := "") -> Control:
 	if badge != "":
 		var b := _label(badge, 46, Color.WHITE, 9)
 		b.name = "Badge"
-		b.position = Vector2(0, 2)
-		b.size = Vector2(110, 100)
+		b.position = Vector2(0, 6)
+		b.size = Vector2(110, 96)
 		c.add_child(b)
 	if plus:
-		# Yeşil "+" rozeti: altın simgesinin sol alt köşesinde.
+		# Yeşil "+" rozeti: parlak, büyük, çizilmiş artı.
 		var pb := Panel.new()
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("4cc93a")
-		sb.border_color = Color.WHITE
-		sb.set_border_width_all(4)
-		sb.set_corner_radius_all(30)
+		sb.bg_color = Color("3fbf2c")
+		sb.border_color = Color("e9ffd9")
+		sb.set_border_width_all(5)
+		sb.set_corner_radius_all(34)
+		sb.shadow_color = Color(0, 0, 0, 0.35)
+		sb.shadow_size = 4
+		sb.shadow_offset = Vector2(0, 3)
 		pb.add_theme_stylebox_override("panel", sb)
 		pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pb.position = Vector2(-4, 62)
-		pb.size = Vector2(52, 52)
-		var pl := _label("+", 46, Color.WHITE, 8)
-		pl.set_anchors_preset(Control.PRESET_FULL_RECT)
-		pl.offset_top = -6
-		pb.add_child(pl)
+		pb.position = Vector2(-8, 56)
+		pb.size = Vector2(64, 64)
+		var shine := Panel.new()
+		var ssb := StyleBoxFlat.new()
+		ssb.bg_color = Color(1, 1, 1, 0.32)
+		ssb.set_corner_radius_all(20)
+		shine.add_theme_stylebox_override("panel", ssb)
+		shine.position = Vector2(12, 8)
+		shine.size = Vector2(40, 18)
+		shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pb.add_child(shine)
+		for r in [Rect2(28, 14, 9, 37), Rect2(14, 28, 37, 9)]:
+			var bar_ := Panel.new()
+			var bsb := StyleBoxFlat.new()
+			bsb.bg_color = Color.WHITE
+			bsb.set_corner_radius_all(4)
+			bsb.border_color = Color("1d6a10")
+			bsb.set_border_width_all(0)
+			bar_.add_theme_stylebox_override("panel", bsb)
+			bar_.position = r.position
+			bar_.size = r.size
+			bar_.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pb.add_child(bar_)
 		c.add_child(pb)
 	UiKit.tactile_area(c, _soon)
 	return c
@@ -535,6 +563,7 @@ func _build_nav(ib: float) -> void:
 
 
 func _soon() -> void:
+	toast.move_to_front()
 	toast.text = tr("SOON")
 	toast.pivot_offset = toast.size * 0.5
 	toast.scale = Vector2(0.5, 0.5)
@@ -626,33 +655,211 @@ func _open_levels() -> void:
 		var b := _button(str(n), "green" if done else "orange", Vector2(150, 150), 58)
 		b.disabled = not open
 		b.pressed.connect(func(): _start(n))
+		var best := Progress.best_stars(n)
+		if done:
+			var stars := HBoxContainer.new()
+			stars.alignment = BoxContainer.ALIGNMENT_CENTER
+			stars.add_theme_constant_override("separation", -6)
+			stars.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+			stars.offset_top = -30
+			stars.offset_bottom = 14
+			stars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			for i in 3:
+				var st := _tex_rect("res://assets/ui/yildiz.png" if i < best else "res://assets/ui/yildiz_yuva.png")
+				st.custom_minimum_size = Vector2(44, 44)
+				st.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				stars.add_child(st)
+			b.add_child(stars)
 		grid.add_child(b)
 	v.add_child(_center(grid))
 
 
+## Tam ekran ayarlar sayfası: başlık şeridi, ses düğmeleri, bildirimler, dil, kayıt, destek, gizlilik, oyuncu no.
 func _open_settings() -> void:
-	var v: VBoxContainer = await _make_popup(tr("SETTINGS"))
+	if settings_page:
+		return
+	var vs := get_viewport_rect().size
+	var it := UiKit.top_inset(get_viewport())
+	var ib := UiKit.bottom_inset(get_viewport())
+	var page := Control.new()
+	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page.mouse_filter = Control.MOUSE_FILTER_STOP
+	hud_root.add_child(page)
+	settings_page = page
+	var bg := ColorRect.new()
+	bg.color = Color("2b1470")
+	page.add_child(_full(bg))
+	var glow := _tex_rect("res://assets/fx/glow.png")
+	glow.modulate = Color(0.55, 0.35, 1.0, 0.35)
+	glow.position = Vector2(-vs.x * 0.3, vs.y * 0.1)
+	glow.size = Vector2(vs.x * 1.6, vs.x * 1.6)
+	page.add_child(glow)
+	# Başlık şeridi
+	var strip := Panel.new()
+	var ssb := StyleBoxFlat.new()
+	ssb.bg_color = Color("5b2fd0")
+	ssb.border_color = GOLD
+	ssb.border_width_bottom = 8
+	ssb.shadow_color = Color(0, 0, 0, 0.35)
+	ssb.shadow_size = 12
+	strip.add_theme_stylebox_override("panel", ssb)
+	strip.position = Vector2(0, 0)
+	strip.size = Vector2(vs.x, it + 150)
+	page.add_child(strip)
+	var title := _label(tr("SET_TITLE"), 76, Color.WHITE, 14)
+	title.position = Vector2(0, it + 10)
+	title.size = Vector2(vs.x, 130)
+	page.add_child(title)
+	var close := UiKit.image_button("res://assets/ui/btn_kapat.png", Vector2(120, 120), _close_settings)
+	close.position = Vector2(vs.x - 150, it + 15)
+	page.add_child(close)
+	# İçerik
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(0, it + 180)
+	scroll.size = Vector2(vs.x, vs.y - it - 180 - ib)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page.add_child(scroll)
+	var col := VBoxContainer.new()
+	col.custom_minimum_size = Vector2(vs.x, 0)
+	col.add_theme_constant_override("separation", 26)
+	scroll.add_child(col)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 40)
-	v.add_child(row)
+	row.add_theme_constant_override("separation", 44)
 	row.add_child(_toggle("SET_MUSIC", "muzik", func(): return Settings.music, func(on): Settings.music = on))
 	row.add_child(_toggle("SET_SOUND", "ses", func(): return Settings.sound, func(on): Settings.sound = on))
 	row.add_child(_toggle("SET_VIBRATION", "titresim", func(): return Settings.vibration, func(on): Settings.vibration = on))
-
-	var lang := _button("%s: %s" % [tr("SET_LANGUAGE"), tr("LANG_NAME")], "purple", Vector2(560, 130), 40)
-	lang.pressed.connect(_open_language)
-	v.add_child(_center(lang))
-	var privacy := _button(tr("SET_PRIVACY"), "orange", Vector2(560, 124), 36)
+	col.add_child(row)
+	col.add_child(_set_row("res://assets/ui/ik_zil.png", tr("SET_NOTIF"), _switch(func(): return Settings.notifications, func(on): Settings.notifications = on)))
+	var lang_l := _label(tr("LANG_NAME") + "  ›", 40, Color("5b2fd0"), 0)
+	col.add_child(_set_row("res://assets/ui/ik_dunya.png", tr("SET_LANGUAGE"), lang_l, _open_language))
+	col.add_child(_set_row("res://assets/ui/ik_kaydet.png", tr("SET_SAVE"), _soon_tag(), _soon))
+	col.add_child(_set_row("res://assets/ui/ik_destek.png", tr("SET_SUPPORT"), _soon_tag(), _soon))
+	var privacy := _button(tr("SET_PRIVACY"), "orange", Vector2(640, 130), 40)
 	privacy.pressed.connect(_soon)
-	v.add_child(_center(privacy))
-	var ver := _label(tr("SET_VERSION") % str(ProjectSettings.get_setting("application/config/version")) + "  ·  Joycros", 32, Color("7a4a10"), 0)
-	v.add_child(ver)
+	col.add_child(_center(privacy))
+	var idl := _label(Progress.player_id, 40, Color("5b2fd0"), 0)
+	var idbox := HBoxContainer.new()
+	idbox.add_theme_constant_override("separation", 14)
+	idbox.add_child(idl)
+	var copy := UiKit.image_button("res://assets/ui/ik_kopya.png", Vector2(80, 80), func():
+		DisplayServer.clipboard_set(Progress.player_id)
+		toast.text = tr("SET_COPIED")
+		_flash_toast())
+	idbox.add_child(copy)
+	col.add_child(_set_row("", tr("SET_PLAYER_ID"), idbox))
+	var ver := _label(tr("SET_VERSION") % str(ProjectSettings.get_setting("application/config/version")) + "  ·  Joycros", 36, Color("cbb8ff"), 6)
+	ver.custom_minimum_size = Vector2(0, 90)
+	col.add_child(ver)
+	page.modulate.a = 0.0
+	page.position.y = 60
+	var tw := page.create_tween().set_parallel()
+	tw.tween_property(page, "modulate:a", 1.0, 0.2)
+	tw.tween_property(page, "position:y", 0.0, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _close_settings() -> void:
+	if not settings_page:
+		return
+	var page := settings_page
+	settings_page = null
+	var tw := page.create_tween().set_parallel()
+	tw.tween_property(page, "modulate:a", 0.0, 0.18)
+	tw.tween_property(page, "position:y", 60.0, 0.18)
+	tw.chain().tween_callback(page.queue_free)
+
+
+## Ayar satırı: krem şerit, solda simge ve yazı, sağda kontrol.
+func _set_row(icon: String, text: String, right: Control, on_tap := Callable()) -> Control:
+	var vs := get_viewport_rect().size
+	var cc := CenterContainer.new()
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("fff3dc")
+	sb.border_color = GOLD
+	sb.set_border_width_all(5)
+	sb.set_corner_radius_all(34)
+	sb.content_margin_left = 26
+	sb.content_margin_right = 30
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 14
+	sb.shadow_color = Color(0, 0, 0, 0.3)
+	sb.shadow_size = 8
+	sb.shadow_offset = Vector2(0, 5)
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.custom_minimum_size = Vector2(vs.x - 90, 132)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 22)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(h)
+	if icon != "":
+		var ic := _tex_rect(icon)
+		ic.custom_minimum_size = Vector2(96, 96)
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		h.add_child(ic)
+	var l := _label(text, 44, Color("3a2470"), 0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+	right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(right)
+	if on_tap.is_valid():
+		UiKit.tactile_area(panel, on_tap)
+	cc.add_child(panel)
+	return cc
+
+
+func _soon_tag() -> Label:
+	return _label(tr("SOON"), 34, Color("b08a5a"), 0)
+
+
+## Aç/kapa anahtarı (yeşil/gri hap, beyaz yuvarlak).
+func _switch(getter: Callable, setter: Callable) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(140, 72)
+	var bgp := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.set_corner_radius_all(36)
+	bgp.add_theme_stylebox_override("panel", sb)
+	bgp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(_full(bgp))
+	var knob := Panel.new()
+	var ksb := StyleBoxFlat.new()
+	ksb.bg_color = Color.WHITE
+	ksb.set_corner_radius_all(30)
+	ksb.shadow_color = Color(0, 0, 0, 0.3)
+	ksb.shadow_size = 4
+	knob.add_theme_stylebox_override("panel", ksb)
+	knob.size = Vector2(60, 60)
+	knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(knob)
+	var paint := func(on: bool):
+		sb.bg_color = Color("3fbf2c") if on else Color("9a8fb8")
+		knob.position = Vector2(74 if on else 6, 6)
+	paint.call(getter.call())
+	UiKit.tactile_area(c, func():
+		var on: bool = not getter.call()
+		setter.call(on)
+		Settings.save_settings()
+		paint.call(on))
+	return c
+
+
+func _flash_toast() -> void:
+	toast.move_to_front()
+	toast.pivot_offset = toast.size * 0.5
+	toast.scale = Vector2(0.5, 0.5)
+	toast.modulate.a = 1.0
+	var t2 := toast.create_tween()
+	t2.tween_property(toast, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t2.tween_interval(0.8)
+	t2.tween_property(toast, "modulate:a", 0.0, 0.3)
 
 
 ## Dil seçme penceresi: her dil kendi adıyla, seçili olanın yanında tik.
 func _open_language() -> void:
 	_close_popup()
+	_close_settings()
 	var p := UiPopup.open(hud_root, tr("LANGUAGE_TITLE"), 760.0)
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 22)
@@ -681,7 +888,7 @@ func _toggle(key: String, icon: String, getter: Callable, setter: Callable) -> C
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	var area := Control.new()
-	area.custom_minimum_size = Vector2(150, 150)
+	area.custom_minimum_size = Vector2(190, 190)
 	var img := _full(_tex_rect("res://assets/settings/%s_%s.png" % [icon, "acik" if getter.call() else "kapali"]))
 	area.add_child(img)
 	UiKit.tactile_area(area, func():
@@ -690,5 +897,5 @@ func _toggle(key: String, icon: String, getter: Callable, setter: Callable) -> C
 		Settings.save_settings()
 		img.texture = load("res://assets/settings/%s_%s.png" % [icon, "acik" if on else "kapali"]))
 	col.add_child(_center(area))
-	col.add_child(_label(tr(key), 34, Color("3a2470"), 0))
+	col.add_child(_label(tr(key), 38, Color.WHITE, 8))
 	return col

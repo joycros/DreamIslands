@@ -9,6 +9,7 @@ const LANGUAGE_NAMES := {"tr": "Türkçe", "en": "English"}
 var music := true
 var sound := true
 var vibration := true
+var notifications := true
 ## Boşsa telefonun dili kullanılır.
 var language := ""
 
@@ -54,7 +55,7 @@ func save_settings() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({
-			"music": music, "sound": sound, "vibration": vibration, "language": language,
+			"music": music, "sound": sound, "vibration": vibration, "language": language, "notifications": notifications,
 		}))
 
 
@@ -70,4 +71,5 @@ func load_settings() -> void:
 	music = bool(d.get("music", true))
 	sound = bool(d.get("sound", true))
 	vibration = bool(d.get("vibration", true))
+	notifications = bool(d.get("notifications", true))
 	language = str(d.get("language", ""))
