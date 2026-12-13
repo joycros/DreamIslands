@@ -52,7 +52,7 @@ lv(10, moves=25, colors=["alev", "yaprak", "kristal"], fog="all", layout=[
 lv(11, moves=27, colors=["yildiz", "alev", "kristal"], fog="boxes", layout=[
     "SABxxxBSE", "ASBBDBBES", "SABBDBBSE", "ASBBDBBES", "SABBDBBSE",
     "ASBBDBBES", "SABBDBBSE", "ASBBDBBES", "SABxxxBSE"])
-lv(12, moves=26, colors=C4, booster_tut="asa", layout=[
+lv(12, moves=26, colors=C4, booster_tut="cekic", layout=[
     "BBAAxAABB", "BBEAEAEBB", "BBEYSYEBB", "BBASYSABB", "BBYYBYYBB",
     "BBBBKBBBB", "BBBBBBBBB", "BBBBBBBBB", "DDDDxDDDD"])
 lv(13, moves=24, colors=C4, intro_obstacle="jar", layout=[
@@ -61,19 +61,19 @@ lv(13, moves=24, colors=C4, intro_obstacle="jar", layout=[
 lv(14, moves=22, colors=["yildiz", "kristal", "alev"], fog="jars", layout=[
     "xSEESEESx", "AVVVVVVVS", "AVVVVVVVS", "SVVVVVVVE", "AVVVVVVVA",
     "EVVVVVVVS", "AVVVVVVVA", "AVVVVVVVA", "xASSAESAx"])
-lv(15, moves=24, colors=C4, booster_tut="isin", layout=[
+lv(15, moves=24, colors=C4, booster_tut="zipkin", layout=[
     "YAESESSAY", "AYEEYEEYA", "VVBBBBBVV", "VVBBBBBVV", "VVBBBBBVV",
     "VVBBBBBVV", "VVBBBBBVV", "VVVVVVVVV", "VVVVVVVVV"])
 lv(16, moves=25, colors=C4, layout=[
     "BBBBBBBBB", "DODDDDDOD", "DDODODODD", "DDDODODDD", "DDODRDODD",
     "DDDODODDD", "DDODODODD", "DODDDDDOD", "DDDDDDDDD"])
-lv(17, moves=25, colors=C4, booster_tut="oklar", fog="l17", layout=[
+lv(17, moves=25, colors=C4, booster_tut="capa", fog="l17", layout=[
     "AEASBVVVV", "SASYBVVVV", "EASSBVVVV", "BBBBBBBBB", "VVVVB....",
     "VVVVB....", "VVVVB....", "VVVVB....", "VVVVB...."])
 lv(18, moves=25, colors=C4, fog="rows4", layout=[
     "VVVVVVVV", "VVVVVVVV", "VVVVVVVV", "FFFFFFFF", "BBBBBBBB",
     "BBBBBBBB", "DDDDDDDD", "........", "........"])
-lv(19, moves=25, colors=["alev", "kristal"], booster_tut="ruzgar", fog="all", layout=[
+lv(19, moves=25, colors=["alev", "kristal"], booster_tut="zar", fog="all", layout=[
     "EBEAEAEBE", "EBAEAEABE", "ABEAEAEBA", "EBAEAEABE", "ADDDDDDDA",
     "AD.....DA", "ED.....DE", "AD.....DA"])
 lv(20, moves=20, colors=C4, gold_level=True, layout=[

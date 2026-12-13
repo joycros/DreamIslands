@@ -38,6 +38,11 @@ var tex_chain: Texture2D
 var tex_shadow: Texture2D
 var tex_fog: Array[Texture2D] = []
 var tex_plank: Texture2D
+var tex_db := {}
+var debris_live := 0
+const ROCKET_STEP := 0.05
+const ROCKET_IGNITE := 0.14
+const DEBRIS_NAMES := ["tahta_kose1", "tahta_kose2", "tahta_kose3", "tahta_uzun", "tahta_orta", "tahta_kisa", "kiymik1", "kiymik2", "cam1", "cam2", "cam3", "cam4", "cam5", "cam6", "toz", "parilti", "roket_koni1", "roket_koni2", "roket_halka1", "roket_halka2", "alev1", "alev2", "bomba_kabuk1", "bomba_kabuk2", "bomba_kabuk3", "bomba_kabuk4", "bomba_yildiz", "bomba_fitil", "ucan_pervane", "ucan_kabuk1", "ucan_kabuk2", "ucan_kabuk3", "ucan_bant", "kure_kirmizi", "kure_mavi", "kure_yesil", "kure_sari", "kure_mor", "kure_turuncu", "kure_bant1", "kure_bant2"]
 var tex_touch: Texture2D
 var tex_check: Texture2D
 
@@ -159,7 +164,6 @@ func _ready() -> void:
 	tex_gold = load("res://assets/ui/altin.png")
 	tex_sp[Sp.GOLD] = tex_gold
 	tex_jar = load("res://assets/obstacles/kavanoz.png")
-	tex_karo = [load("res://assets/board/karo_a.png"), load("res://assets/board/karo_b.png")]
 	fx_add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	for k in ["glow", "ring", "spark", "puff", "shard", "streak"]:
 		tex_fx[k] = load("res://assets/fx/%s.png" % k)
@@ -169,9 +173,12 @@ func _ready() -> void:
 	tex_shadow = load("res://assets/obstacles/golge.png")
 	tex_fog = [load("res://assets/obstacles/golge1.png"), load("res://assets/obstacles/golge2.png")]
 	tex_plank = load("res://assets/obstacles/tahta.png")
+	for dn in DEBRIS_NAMES:
+		tex_db[dn] = load("res://assets/fx/kirik/%s.png" % dn)
+	for ck in COLOR_KEYS:
+		for i in 4:
+			tex_db["%s_%d" % [ck, i + 1]] = load("res://assets/fx/kirik/%s_%d.png" % [ck, i + 1])
 	tex_touch = load("res://assets/ui/dokunma.png")
-	tex_frame = load("res://assets/board/cerceve_kaynak.png")
-	tex_joint = load("res://assets/board/eklem.png")
 	tex_check = load("res://assets/ui/tamam.png")
 	for i in 80:
 		stars.append(Vector3(randf(), randf() * 0.9, randf_range(1.5, 4.0)))
@@ -231,6 +238,81 @@ func _ready() -> void:
 		_run_tests(args)
 	else:
 		for a in args:
+			if a.begins_with("--sp-shot="):
+				# --sp-shot=senaryo:yol.png  özel taş / güçlendirici animasyonunu kare kare kaydeder.
+				var sparts := a.substr(10).split(":")
+				var sc: String = sparts[0]
+				var sl := 16 if sc in ["box", "flybomb"] else 2
+				Progress.current = sl
+				start_level(sl, false, false)
+				while not rt_on:
+					await _wait(0.1)
+				await _wait(0.6)
+				var put := func(cc: Vector2i, sp: int):
+					box[cc.x][cc.y] = 0
+					if box_node[cc.x][cc.y]:
+						box_node[cc.x][cc.y].queue_free()
+						box_node[cc.x][cc.y] = null
+					special[cc.x][cc.y] = sp
+					color[cc.x][cc.y] = -1
+					if piece_node[cc.x][cc.y] == null:
+						piece_node[cc.x][cc.y] = _make_piece_node(cc, cell_pos(cc))
+					_style_piece(piece_node[cc.x][cc.y], -1, sp)
+				match sc:
+					"rocket":
+						put.call(Vector2i(4, 3), Sp.ROCKET_H)
+						await _wait(0.2)
+						player_tap(Vector2i(4, 3))
+					"bomb":
+						put.call(Vector2i(4, 3), Sp.BOMB)
+						await _wait(0.2)
+						player_tap(Vector2i(4, 3))
+					"fly":
+						put.call(Vector2i(1, 1), Sp.FIREFLY)
+						await _wait(0.2)
+						player_tap(Vector2i(1, 1))
+					"globe":
+						put.call(Vector2i(4, 2), Sp.LANTERN)
+						await _wait(0.2)
+						player_tap(Vector2i(4, 2))
+					"globerocket":
+						put.call(Vector2i(4, 2), Sp.LANTERN)
+						put.call(Vector2i(5, 2), Sp.ROCKET_H)
+						await _wait(0.2)
+						player_swap(Vector2i(4, 2), Vector2i(5, 2))
+					"flybomb":
+						put.call(Vector2i(4, 4), Sp.FIREFLY)
+						put.call(Vector2i(4, 5), Sp.BOMB)
+						await _wait(0.2)
+						player_swap(Vector2i(4, 4), Vector2i(4, 5))
+					"box":
+						put.call(Vector2i(4, 4), Sp.ROCKET_H)
+						await _wait(0.2)
+						player_tap(Vector2i(4, 4))
+					"cekic", "zipkin", "capa", "zar":
+						Progress.game_boosters[sc] = 3
+						if sc == "zar":
+							_use_booster(sc, INVALID)
+						else:
+							_use_booster(sc, Vector2i(4, 3))
+				var nfr := int(sparts[2]) if sparts.size() > 2 else 24
+				for i in nfr:
+					await _wait(0.06)
+					await _snap(sparts[1].replace(".png", "_%02d.png" % i))
+				get_tree().quit()
+				return
+			if a.begins_with("--lv-shot="):
+				# --lv-shot=N:yol.png  bölümü açar, tahta oturunca ekran görüntüsü alır.
+				var parts := a.substr(10).split(":")
+				var ln := int(parts[0])
+				Progress.current = ln
+				for gk in Progress.GAME_BOOSTERS:
+					Progress.game_boosters[gk] = 2
+				start_level(ln, false, false)
+				await _wait(3.0)
+				await _snap(parts[1])
+				get_tree().quit()
+				return
 			if a.begins_with("--ui-shot="):
 				var path := a.substr(10)
 				Progress.current = 12
@@ -298,7 +380,7 @@ func _ready() -> void:
 				for ch in hud_root.get_children():
 					if ch is UiPopup:
 						ch.queue_free()
-				Progress.game_boosters = {"asa": 0, "isin": 2, "ok": 0, "ruzgar": 0}
+				Progress.game_boosters = {"cekic": 0, "zipkin": 2, "capa": 0, "zar": 0}
 				start_level(19, false, false)
 				await _wait(2.0)
 				Progress.seen.erase("gb_ruzgar")
@@ -306,7 +388,7 @@ func _ready() -> void:
 				await _wait(0.8)
 				await _snap(fp.replace(".png", "_gbtut.png"))
 				_close_gb_tutorial()
-				Shop.buy_game_booster(hud_root, "asa", func(): pass)
+				Shop.buy_game_booster(hud_root, "cekic", func(): pass)
 				await _wait(0.7)
 				await _snap(fp.replace(".png", "_buy.png"))
 				for ch in hud_root.get_children():
@@ -1668,7 +1750,7 @@ func clear_piece(c: Vector2i, combo := 1, merge_to := INVALID) -> void:
 			var at := cell_pos(c)
 			var tex := tex_tiles[col]
 			var tc: Color = TILE_COLORS[col]
-			_fx_fragments(at, tex, tc)
+			_fx_tile_pop(at, col, tc)
 	color[c.x][c.y] = -1
 	special[c.x][c.y] = Sp.NONE
 	piece_node[c.x][c.y] = null
@@ -1718,8 +1800,6 @@ func damage_box(c: Vector2i) -> void:
 		return
 	box[c.x][c.y] -= 1
 	var n: Sprite2D = box_node[c.x][c.y]
-	if not fast_mode:
-		spawn_burst(cell_pos(c), Color("c8874a"), 10)
 	if box[c.x][c.y] == 0:
 		box_node[c.x][c.y] = null
 		var kind: String = obst[c.x][c.y]
@@ -1728,7 +1808,7 @@ func damage_box(c: Vector2i) -> void:
 		if kind == "jar" and not fast_mode:
 			_fx_shatter(cell_pos(c))
 		elif not fast_mode:
-			_fx_chunks(cell_pos(c), [Color("c8874a"), Color("9a5a2a"), Color("e0b070")])
+			_fx_chunks(cell_pos(c), [])
 		if n:
 			var tw := n.create_tween()
 			tw.tween_property(n, "scale", n.scale * 1.15, 0.06)
@@ -1739,10 +1819,17 @@ func damage_box(c: Vector2i) -> void:
 		n.texture = _obst_tex(c)
 		if not fast_mode:
 			_drop_plank(n, was == 3)
+			var at := cell_pos(c)
+			if obst[c.x][c.y] == "jar":
+				_debris(at, ["cam4", "cam5", "cam6"], 3, 0.3, Vector2(1.6, 2.8), 0.6)
+			else:
+				_debris(at, ["kiymik1", "kiymik2", "tahta_kisa"], 4, 0.3, Vector2(1.6, 3.0), 0.7)
+			_dust(at, 1, Color(1, 0.95, 0.85, 0.85))
 		var tw := n.create_tween()
 		var s0 := n.scale
-		tw.tween_property(n, "scale", s0 * 0.88, 0.06)
-		tw.tween_property(n, "scale", s0, 0.1)
+		tw.tween_property(n, "scale", Vector2(s0.x * 1.12, s0.y * 0.82), 0.06)
+		tw.tween_property(n, "scale", Vector2(s0.x * 0.94, s0.y * 1.08), 0.07)
+		tw.tween_property(n, "scale", s0, 0.08)
 
 
 ## Altın para: yanında eşleşme ya da darbe olunca sayaca uçar.
@@ -1846,12 +1933,15 @@ func _activate(a: Dictionary) -> void:
 			await _wait(0.15)
 			return
 		"rocket_bomb":
-			for o in [-1, 0, 1]:
-				_fx_rocket(c + Vector2i(0, o), true)
-				_fx_rocket(c + Vector2i(o, 0), false)
-				_hit_line(c + Vector2i(0, o), true)
-				_hit_line(c + Vector2i(o, 0), false)
-			await _wait(0.26)
+			_fx_rocket(c, true, 2.4)
+			_fx_rocket(c, false, 2.4)
+			_shake(10.0)
+			for o in [-1, 1]:
+				_hit_line_wave(c + Vector2i(0, o), true, true)
+				_hit_line_wave(c + Vector2i(o, 0), false, true)
+			_hit_line_wave(c, true)
+			await _hit_line_wave(c, false)
+			await _wait(0.15)
 			return
 		"big_bomb":
 			await _bomb_charge(c, 1.6)
@@ -1923,8 +2013,12 @@ func _activate(a: Dictionary) -> void:
 			_globe_blast(orb, 0.7)
 
 
-## Roket geçtikçe kareler sırayla kırılır (merkezden iki yana).
-func _hit_line_wave(c: Vector2i, horiz: bool) -> void:
+## Roket geçtikçe kareler sırayla kırılır (merkezden iki yana). Ateşleme süresi kadar bekler.
+func _hit_line_wave(c: Vector2i, horiz: bool, hit_center := false, ignite := true) -> void:
+	if ignite and not fast_mode:
+		await _wait(ROCKET_IGNITE)
+	if hit_center:
+		hit_cell(c)
 	var n := COLS if horiz else ROWS
 	for d in range(1, n):
 		for sgn in [-1, 1]:
@@ -1932,7 +2026,7 @@ func _hit_line_wave(c: Vector2i, horiz: bool) -> void:
 			if in_bounds(p):
 				hit_cell(p)
 		if not fast_mode:
-			await _wait(0.03)
+			await _wait(ROCKET_STEP)
 
 
 ## Bomba dalgası: halka halka dışarı doğru.
@@ -2050,8 +2144,9 @@ func _firefly_targets(n: int) -> Array:
 	return res
 
 
-## Ateşböceği: önce yerinde zıplar, sonra kanat çırparak kavisli bir yolla hedefe uçar,
-## arkasında ışıltılar bırakır; hedefe çarpınca küçük bir patlama.
+## Uçan Top: pervane hızlanır, top büyüyerek havalanır (altında yerde gölgesi), bir an asılı kalır,
+## hedefe yay çizerek uçar (gittiği yöne yatar), hedefe çakılır. Taşıdığı özel taş varsa altında asılıdır,
+## inince o ateşlenir.
 func _fly_firefly(from: Vector2i, to: Vector2i, carry: int) -> void:
 	if fast_mode:
 		if carry != Sp.NONE:
@@ -2059,56 +2154,83 @@ func _fly_firefly(from: Vector2i, to: Vector2i, carry: int) -> void:
 		else:
 			hit_cell(to)
 		return
-	var s := Sprite2D.new()
-	s.texture = tex_sp[Sp.FIREFLY]
-	var b := base_scale() * 1.35
-	s.scale = b
-	s.z_index = 9
-	fx_root.add_child(s)
 	var p0 := cell_pos(from)
 	var p2 := cell_pos(to)
+	var b := base_scale()
+	var lift := CELL * 0.55
+	# Yerdeki gölge
+	var sh := Sprite2D.new()
+	sh.texture = tex_fx["glow"]
+	sh.modulate = Color(0.05, 0.0, 0.15, 0.0)
+	sh.position = p0 + Vector2(0, CELL * 0.3)
+	sh.scale = Vector2(1.0, 0.42) * CELL * 0.9 / 128.0
+	sh.z_index = 6
+	fx_root.add_child(sh)
+	var s := Sprite2D.new()
+	s.texture = tex_sp[Sp.FIREFLY]
+	s.scale = b
+	s.z_index = 10
 	s.position = p0
-	var side := 1.0 if randf() < 0.5 else -1.0
-	var mid := (p0 + p2) * 0.5
-	var perp := (p2 - p0).orthogonal().normalized() * side
-	var p1 := mid + perp * maxf(CELL * 1.5, p0.distance_to(p2) * 0.45) + Vector2(0, -CELL * 1.2)
-	_add_prop(s, 0.12)
-	var glow := Sprite2D.new()
-	glow.texture = tex_fx["glow"]
-	glow.material = fx_add
-	glow.modulate = Color(1.0, 0.9, 0.4, 0.7)
-	glow.scale = Vector2.ONE * CELL * 1.3 / 128.0
-	glow.show_behind_parent = true
-	s.add_child(glow)
-	glow.scale /= b.x
-	# Kalkış: yerinde zıplama
-	var hop := s.create_tween()
-	hop.tween_property(s, "position:y", p0.y - CELL * 0.35, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	hop.parallel().tween_property(s, "scale", b * 1.2, 0.12)
-	await hop.finished
-	var dur := 0.38 + p0.distance_to(p2) / (CELL * 30.0)
+	fx_root.add_child(s)
+	_add_prop(s, 0.09)
+	if carry != Sp.NONE:
+		var cs := Sprite2D.new()
+		cs.texture = tex_sp[carry]
+		cs.position = Vector2(0, 150)
+		cs.scale = Vector2(0.8, 0.8)
+		cs.rotation = -PI / 2 if carry == Sp.ROCKET_V else 0.0
+		cs.show_behind_parent = true
+		s.add_child(cs)
+	# Kalkış
+	var up := s.create_tween().set_parallel()
+	up.tween_property(s, "position:y", p0.y - lift, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	up.tween_property(s, "scale", b * 1.35, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	up.tween_property(sh, "modulate:a", 0.38, 0.25)
+	await up.finished
+	# Asılı kalma
+	var hv := s.create_tween()
+	hv.tween_property(s, "rotation", 0.12, 0.07)
+	hv.tween_property(s, "rotation", -0.1, 0.08)
+	await hv.finished
 	var start := s.position
-	var last_spark := [0.0]
+	var end := p2 - Vector2(0, lift)
+	var side := 1.0 if randf() < 0.5 else -1.0
+	var mid := (start + end) * 0.5
+	var perp := (end - start).orthogonal().normalized() * side
+	var p1 := mid + perp * maxf(CELL * 1.2, start.distance_to(end) * 0.35) + Vector2(0, -CELL * 0.9)
+	var dur := 0.42 + start.distance_to(end) / (CELL * 28.0)
+	var last := [0.0]
 	var tw := s.create_tween()
 	tw.tween_method(func(t: float):
 		if not is_instance_valid(s):
 			return
-		var q := start.lerp(p1, t).lerp(p1.lerp(p2, t), t)
-		var dirv := q - s.position
-		s.position = q
-		if dirv.length() > 0.5:
-			s.rotation = clampf(dirv.x * 0.02, -0.45, 0.45)
-		s.position.y += sin(t * 30.0) * 3.0
-		if t - last_spark[0] > 0.06:
-			last_spark[0] = t
-			_spark_at(q, Color(1.0, 0.9, 0.45)), 0.0, 1.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		var q := start.lerp(p1, t).lerp(p1.lerp(end, t), t)
+		var dv := q - s.position
+		s.position = q + Vector2(0, sin(t * 26.0) * 2.5)
+		if dv.length() > 0.5:
+			s.rotation = lerpf(s.rotation, clampf(dv.x * 0.025, -0.5, 0.5), 0.35)
+		sh.position = p0.lerp(p2, t) + Vector2(0, CELL * 0.3)
+		if t - last[0] > 0.07:
+			last[0] = t
+			_spark_at(q + Vector2(0, CELL * 0.2), Color(0.85, 0.7, 1.0)), 0.0, 1.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await tw.finished
-	if is_instance_valid(s):
-		var out := s.create_tween().set_parallel()
-		out.tween_property(s, "scale", b * 1.6, 0.1)
-		out.tween_property(s, "modulate:a", 0.0, 0.1)
-		out.chain().tween_callback(s.queue_free)
-	_flash(p2, Color(1, 0.9, 0.5), 1.4)
+	if not is_instance_valid(s):
+		return
+	# Çakılma
+	var dn := s.create_tween().set_parallel()
+	dn.tween_property(s, "position", p2, 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	dn.tween_property(s, "scale", b * 0.95, 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	dn.tween_property(s, "rotation", 0.0, 0.1)
+	await dn.finished
+	s.queue_free()
+	var shf := sh.create_tween()
+	shf.tween_property(sh, "modulate:a", 0.0, 0.15)
+	shf.tween_callback(sh.queue_free)
+	_flash(p2, Color(0.9, 0.75, 1.0), 1.8)
+	_shake(4.0)
+	_debris(p2, ["ucan_kabuk1", "ucan_kabuk2", "ucan_kabuk3", "ucan_bant"], 4, 0.42, Vector2(2.0, 3.6), 0.8)
+	_debris(p2, ["ucan_pervane"], 1, 0.75, Vector2(3.5, 4.5), 1.0)
+	_dust(p2, 1, Color(1, 0.95, 1.0, 0.8), 0.8)
 	if carry != Sp.NONE:
 		activation_queue.append({"cell": to, "sp": carry})
 	else:
@@ -2128,13 +2250,13 @@ func _add_prop(s: Sprite2D, period: float) -> Sprite2D:
 	var p := Sprite2D.new()
 	p.name = "Prop"
 	p.texture = tex_prop
-	p.position = Vector2(0, -106)
-	p.scale = Vector2(1.05, 1.05)
+	p.position = Vector2(0, -118)
+	p.scale = Vector2(0.86, 0.86)
 	s.add_child(p)
 	var tw := p.create_tween().set_loops()
 	tw.tween_method(func(ph: float):
 		if is_instance_valid(p):
-			p.scale.x = 1.05 * cos(ph), 0.0, TAU, period)
+			p.scale.x = 0.86 * cos(ph), 0.0, TAU, period)
 	return p
 
 
@@ -2991,28 +3113,49 @@ func _bonus_round() -> void:
 		bonus_skipping = true
 		await _wait(0.7)
 	var src := moves_label.get_global_rect().get_center() - position
+	# 1) Hamle sayacı hızla geri sayar; her sayışta Hamle kutusundan kuyruklu yıldız rastgele bir taşa uçar,
+	#    değdiği taş özel taşa dönüşür. Aynı anda havada birçok yıldız olur.
+	var picked := {}
+	var conv := 0
 	while moves_left > 0:
-		var cands := []
-		for x in COLS:
-			for y in ROWS:
-				if is_matchable(Vector2i(x, y)) and not chain[x][y]:
-					cands.append(Vector2i(x, y))
 		moves_left -= 1
 		score += 100
 		update_hud()
+		if conv >= BONUS_MAX * 2:
+			continue
+		var cands := []
+		for x in COLS:
+			for y in ROWS:
+				var cc := Vector2i(x, y)
+				if is_matchable(cc) and not chain[x][y] and not picked.has(cc):
+					cands.append(cc)
 		if cands.is_empty():
 			continue
 		var c: Vector2i = cands.pick_random()
-		var sp := Sp.BOMB if randf() < 0.3 else (Sp.ROCKET_H if randf() < 0.5 else Sp.ROCKET_V)
-		if not fast_mode:
-			_fly_star(src, global_cell_pos(c) - position)
-			await _wait(0.08)
-		special[c.x][c.y] = sp
-		color[c.x][c.y] = -1
-		_style_piece(piece_node[c.x][c.y], -1, sp)
-		if not fast_mode:
-			_pop_sprite(piece_node[c.x][c.y])
-			await _wait(0.03)
+		picked[c] = true
+		conv += 1
+		var r := randf()
+		var sp := Sp.BOMB if r < 0.3 else (Sp.FIREFLY if r < 0.45 else (Sp.ROCKET_H if randf() < 0.5 else Sp.ROCKET_V))
+		if fast_mode:
+			special[c.x][c.y] = sp
+			color[c.x][c.y] = -1
+			_style_piece(piece_node[c.x][c.y], -1, sp)
+			continue
+		var cc2: Vector2i = c
+		var sp2: int = sp
+		_fly_comet(src, global_cell_pos(c) - position, func():
+			if piece_node[cc2.x][cc2.y] == null or not is_matchable(cc2):
+				return
+			special[cc2.x][cc2.y] = sp2
+			color[cc2.x][cc2.y] = -1
+			_style_piece(piece_node[cc2.x][cc2.y], -1, sp2)
+			_pop_sprite(piece_node[cc2.x][cc2.y])
+			_flash(cell_pos(cc2), Color(1, 1, 0.9), 1.4)
+			_spark_at(cell_pos(cc2), Color(1, 1, 1)))
+		await _wait(0.08)
+	if not fast_mode:
+		# 2) Hepsi dönüşünce kısa bekleme: tahta özel taşlarla dolu görünür.
+		await _wait(0.35 + 0.6)
 	var sps := []
 	for x in COLS:
 		for y in ROWS:
@@ -3024,18 +3167,14 @@ func _bonus_round() -> void:
 		await settle([])
 	else:
 		CrashLog.crumb("bonus: %d özel taş patlıyor" % sps.size())
-		# Royal Match gibi: hepsi neredeyse aynı anda patlar, tahta bu sırada dolmaya devam eder.
-		await _wait(0.25)
+		# 3) Hepsi aynı anda ateşlenir; her patlamadan altınlar fışkırır, tahta bu sırada dolar.
 		bonus_rt = true
 		rt_start()
-		sps.shuffle()
-		var i := 0
+		_shake(12.0)
 		for c in sps:
 			if is_active_sp(special[c.x][c.y]):
+				_bonus_coins(cell_pos(c))
 				_trigger_special(c, {})
-			i += 1
-			if i % 4 == 0:
-				await _wait(0.04)
 		await get_tree().process_frame
 		while not rt_quiet():
 			await get_tree().process_frame
@@ -3050,21 +3189,78 @@ func _bonus_round() -> void:
 	busy = false
 
 
-## Hamle kutusundan tahtaya uçan parlak yıldız.
-func _fly_star(from: Vector2, to: Vector2) -> void:
-	var s := Sprite2D.new()
-	s.texture = tex_fx["spark"]
-	s.modulate = Color(1, 0.92, 0.5)
-	s.position = from
-	s.scale = Vector2(0.8, 0.8)
-	s.z_index = 20
-	add_child(s)
-	var mid := (from + to) * 0.5 + Vector2(randf_range(-160, 160), -120)
-	var tw := s.create_tween()
+## Hamle kutusundan tahtaya uçan kuyruklu yıldız (parlak baş + sönen iz). Varınca done çağrılır.
+func _fly_comet(from: Vector2, to: Vector2, done: Callable) -> void:
+	var head := Sprite2D.new()
+	head.texture = tex_fx["glow"]
+	head.material = fx_add
+	head.modulate = Color(1, 1, 0.92)
+	head.scale = Vector2.ONE * CELL * 0.9 / 128.0
+	head.position = from
+	head.z_index = 20
+	add_child(head)
+	var star := Sprite2D.new()
+	star.texture = tex_fx["spark"]
+	star.material = fx_add
+	star.scale = Vector2.ONE * 0.9
+	star.show_behind_parent = false
+	head.add_child(star)
+	var trail := Line2D.new()
+	trail.width = CELL * 0.32
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.0))
+	curve.add_point(Vector2(1, 1.0))
+	trail.width_curve = curve
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1, 0.95, 0.7, 0.0))
+	grad.set_color(1, Color(1, 1, 1, 0.95))
+	trail.gradient = grad
+	trail.material = fx_add
+	trail.z_index = 19
+	trail.points = PackedVector2Array([from, from])
+	add_child(trail)
+	var mid := (from + to) * 0.5 + Vector2(randf_range(-140, 140), -60)
+	var hist: Array = [from]
+	var tw := head.create_tween()
 	tw.tween_method(func(t: float):
-		s.position = from.lerp(mid, t).lerp(mid.lerp(to, t), t)
-		s.rotation = t * TAU, 0.0, 1.0, 0.12)
-	tw.tween_callback(s.queue_free)
+		if not is_instance_valid(head):
+			return
+		var q := from.lerp(mid, t).lerp(mid.lerp(to, t), t)
+		head.position = q
+		star.rotation = t * 8.0
+		hist.append(q)
+		if hist.size() > 9:
+			hist.pop_front()
+		trail.points = PackedVector2Array(hist), 0.0, 1.0, 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		done.call()
+		head.queue_free())
+	var tt := trail.create_tween()
+	tt.tween_interval(0.3)
+	tt.tween_property(trail, "modulate:a", 0.0, 0.15)
+	tt.tween_callback(trail.queue_free)
+
+
+## Bonus patlamasında altınlar fışkırır ve hedef kutusuna uçar.
+func _bonus_coins(at: Vector2) -> void:
+	if fast_mode or goal_row == null:
+		return
+	var target := goal_row.get_global_rect().get_center() - fx_root.global_position
+	for i in 3:
+		var cn := Sprite2D.new()
+		cn.texture = tex_gold
+		cn.scale = _scale_for(tex_gold, 0.5)
+		cn.position = at
+		cn.z_index = 15
+		fx_root.add_child(cn)
+		var up := at + Vector2(randf_range(-1.2, 1.2), randf_range(-1.6, -0.6)) * CELL
+		var tw := cn.create_tween()
+		tw.tween_interval(0.15 + i * 0.05)
+		tw.tween_property(cn, "position", up, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(cn, "scale", _scale_for(tex_gold, 0.7), 0.25)
+		tw.tween_property(cn, "position", target, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(cn, "scale", _scale_for(tex_gold, 0.35), 0.45)
+		tw.tween_callback(cn.queue_free)
 
 
 # ================================================================ ipucu
@@ -3090,7 +3286,7 @@ func _process(delta: float) -> void:
 		if absf(shown_score - target) > 0.5:
 			shown_score = lerpf(shown_score, target, minf(1.0, delta * 6.0))
 			_draw_star_bar()
-	if busy or game_over or press_cell != INVALID or test_mode or tut_waiting or (rt_on and not rt_quiet()):
+	if busy or game_over or press_cell != INVALID or test_mode or valid.is_empty() or tut_waiting or (rt_on and not rt_quiet()):
 		return
 	idle_time += delta
 	if idle_time > HINT_DELAY and hint_nodes.is_empty():
@@ -3294,29 +3490,78 @@ func spawn_burst(at: Vector2, col: Color, amount := 12) -> void:
 	_flash(at, col, 0.9)
 
 
-## Taş kırılınca kendi renginde iri parçalar fırlar ve yerçekimiyle düşer (tahtanın dışına da taşar).
-func _fx_fragments(at: Vector2, tex: Texture2D, col: Color) -> void:
-	for i in 4:
+## Taş patlaması: hafif. Kendi kırıntıları fırlar, küçük yıldız parıltısı.
+func _fx_tile_pop(at: Vector2, col: int, tc: Color) -> void:
+	var ck: String = COLOR_KEYS[col]
+	_debris(at, [ck + "_1", ck + "_2", ck + "_3", ck + "_4"], 5, 0.24, Vector2(1.4, 3.0), 0.6, CLEAR_TIME * 0.35)
+	if debris_live < 120:
+		var st := Sprite2D.new()
+		st.texture = tex_fx["spark"]
+		st.material = fx_add
+		st.position = at
+		st.z_index = 7
+		var k := CELL * 0.75 / 128.0
+		st.scale = Vector2.ZERO
+		st.modulate = Color(1, 1, 1, 0.9)
+		fx_root.add_child(st)
+		var tw := st.create_tween()
+		tw.tween_interval(CLEAR_TIME * 0.3)
+		tw.tween_property(st, "scale", Vector2(k, k), 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(st, "rotation", 0.6, 0.24)
+		tw.tween_property(st, "scale", Vector2.ZERO, 0.14).set_ease(Tween.EASE_IN)
+		tw.tween_callback(st.queue_free)
+	_flash(at, tc, 0.8)
+
+
+## Kırık parça yağmuru: resimli parçalar yukarı fırlar, dönerek düşer, tahta dışına taşabilir.
+## Çok parça varken (büyük birleşimler) sayıyı azaltır, telefon kasmasın.
+func _debris(at: Vector2, names: Array, count: int, size_cells: float, speed: Vector2, life: float, delay := 0.0, any_dir := false) -> void:
+	if fast_mode:
+		return
+	if debris_live > 200:
+		return
+	elif debris_live > 150:
+		count = mini(count, 1)
+	elif debris_live > 90:
+		count = maxi(1, count / 2)
+	var order := names.duplicate()
+	order.shuffle()
+	for i in count:
+		var t: Texture2D = tex_db[order[i % order.size()]]
 		var s_ := Sprite2D.new()
-		if i < 2:
-			s_.texture = tex
-			var k := CELL * randf_range(0.26, 0.36) / float(tex.get_width())
-			s_.scale = Vector2(k, k)
-			s_.region_enabled = true
-			var w := tex.get_width()
-			var h := tex.get_height()
-			s_.region_rect = Rect2(randf_range(0, w * 0.5), randf_range(0, h * 0.5), w * 0.5, h * 0.5)
-		else:
-			s_.texture = tex_fx["shard"]
-			s_.modulate = col.lightened(randf_range(0.0, 0.35))
-			var k2 := CELL * randf_range(0.18, 0.3) / 128.0
-			s_.scale = Vector2(k2, k2)
-		s_.position = at + Vector2(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2)) * CELL
+		s_.texture = t
+		var k := CELL * size_cells * randf_range(0.8, 1.2) / float(maxi(t.get_width(), t.get_height()))
+		s_.scale = Vector2(k, k)
+		s_.flip_h = randf() < 0.5
+		s_.position = at + Vector2(randf_range(-0.22, 0.22), randf_range(-0.22, 0.22)) * CELL
 		s_.rotation = randf() * TAU
-		s_.z_index = 6
+		s_.z_index = 7
 		fx_root.add_child(s_)
-		var ang := randf_range(-PI * 0.92, -PI * 0.08)
-		_fly_gravity(s_, Vector2(cos(ang), sin(ang)) * randf_range(CELL * 1.6, CELL * 3.4), 0.75, CLEAR_TIME * 0.4)
+		debris_live += 1
+		s_.tree_exiting.connect(func(): debris_live -= 1)
+		var ang := randf() * TAU if any_dir else randf_range(-PI * 0.92, -PI * 0.08)
+		_fly_gravity(s_, Vector2(cos(ang), sin(ang)) * CELL * randf_range(speed.x, speed.y), life, delay)
+
+
+## Toz bulutu: yerinde büyüyerek söner.
+func _dust(at: Vector2, n: int, col: Color, size_cells := 0.7) -> void:
+	if fast_mode:
+		return
+	for i in n:
+		var d := Sprite2D.new()
+		d.texture = tex_db["toz"]
+		d.modulate = col
+		d.position = at + Vector2(randf_range(-0.25, 0.25), randf_range(-0.25, 0.25)) * CELL
+		d.rotation = randf_range(-0.4, 0.4)
+		d.z_index = 6
+		var k := CELL * size_cells * randf_range(0.75, 1.1) / 128.0
+		d.scale = Vector2(k, k) * 0.5
+		fx_root.add_child(d)
+		var tw := d.create_tween().set_parallel()
+		tw.tween_property(d, "scale", Vector2(k, k) * 1.5, 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(d, "position:y", d.position.y - CELL * 0.25, 0.5)
+		tw.tween_property(d, "modulate:a", 0.0, 0.5).set_ease(Tween.EASE_IN)
+		tw.chain().tween_callback(d.queue_free)
 
 
 ## Kısa parlama (yumuşak ışık topu).
@@ -3336,23 +3581,9 @@ func _flash(at: Vector2, col: Color, cells: float) -> void:
 	tw.chain().tween_callback(g.queue_free)
 
 
-## Sis dağılırken mor duman topakları.
+## Sis dağılırken lavanta duman topakları.
 func _fx_puffs(at: Vector2) -> void:
-	for i in 4:
-		var s := Sprite2D.new()
-		s.texture = tex_fx["puff"]
-		s.modulate = Color(0.78, 0.66, 1.0, 0.85)
-		var sc := CELL * randf_range(0.35, 0.55) / 128.0
-		s.scale = Vector2(sc, sc)
-		s.position = at + Vector2(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2)) * CELL
-		s.z_index = 4
-		fx_root.add_child(s)
-		var dir := Vector2.from_angle(randf() * TAU) * CELL * randf_range(0.4, 0.8)
-		var tw := s.create_tween().set_parallel()
-		tw.tween_property(s, "position", s.position + dir + Vector2(0, -CELL * 0.3), 0.55).set_ease(Tween.EASE_OUT)
-		tw.tween_property(s, "scale", Vector2(sc, sc) * 1.7, 0.55)
-		tw.tween_property(s, "modulate:a", 0.0, 0.55).set_ease(Tween.EASE_IN)
-		tw.chain().tween_callback(s.queue_free)
+	_dust(at, 3, Color(0.86, 0.8, 1.0, 0.9), 0.6)
 
 
 ## Ekran sarsıntısı (tahta ve efektler birlikte titrer).
@@ -3365,76 +3596,180 @@ func _shake(power: float) -> void:
 		Settings.vibrate(int(power * 4))
 
 
-## Puf'un Işını: yukarıdan inen geniş altın ışık sütunu.
-func _fx_puf_beam(c: Vector2i) -> void:
+## Çekiç: hedefin üstünde kalkar, geriye gerilir, hızla iner; çarpınca kalkıp söner.
+func _fx_hammer(c: Vector2i) -> void:
 	if fast_mode:
 		return
-	var s := Sprite2D.new()
-	s.texture = tex_fx["streak"]
-	s.rotation = PI / 2
-	s.position = cell_pos(c) - Vector2(0, CELL * 4)
-	s.scale = Vector2(CELL * 9 / 256.0, CELL * 5 / 64.0)
-	s.modulate = Color(1.0, 0.92, 0.5, 0.0)
-	s.z_index = 7
-	fx_root.add_child(s)
-	var tw := s.create_tween()
-	tw.tween_property(s, "modulate:a", 1.0, 0.15)
-	tw.tween_property(s, "modulate:a", 0.0, 0.35)
-	tw.tween_callback(s.queue_free)
-	var p := Sprite2D.new()
-	p.texture = load(GB_TEX["isin"])
-	p.scale = Vector2.ONE * CELL * 1.6 / 256.0
-	p.position = cell_pos(c) - Vector2(0, CELL * 3.2)
-	p.z_index = 8
-	fx_root.add_child(p)
-	var tw2 := p.create_tween()
-	tw2.tween_property(p, "position:y", p.position.y + CELL * 0.6, 0.25).set_trans(Tween.TRANS_SINE)
-	tw2.tween_property(p, "modulate:a", 0.0, 0.25)
-	tw2.tween_callback(p.queue_free)
+	var t: Texture2D = load(GB_TEX["cekic"])
+	var h := Sprite2D.new()
+	h.texture = t
+	h.flip_h = true
+	var k := CELL * 1.7 / float(t.get_height())
+	h.scale = Vector2(k, k)
+	# Dönme noktası sapın ucunda (sağ alt).
+	h.offset = Vector2(-t.get_width() * 0.32, -t.get_height() * 0.32)
+	var grip := cell_pos(c) + Vector2(CELL * 0.8, CELL * 0.55)
+	h.position = grip
+	h.rotation = 0.55
+	h.modulate.a = 0.0
+	h.z_index = 12
+	fx_root.add_child(h)
+	var tw := h.create_tween()
+	tw.tween_property(h, "modulate:a", 1.0, 0.1)
+	tw.parallel().tween_property(h, "rotation", 0.95, 0.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(h, "rotation", -0.32, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await tw.finished
+	_dust(cell_pos(c), 2, Color(1, 0.97, 0.9, 0.9), 0.8)
+	for i in 4:
+		_spark_at(cell_pos(c) + Vector2.from_angle(randf() * TAU) * CELL * 0.4, Color(1.0, 0.9, 0.5))
+	var out := h.create_tween()
+	out.tween_property(h, "rotation", 0.25, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	out.tween_property(h, "modulate:a", 0.0, 0.2)
+	out.tween_callback(h.queue_free)
 
 
-## Kavanoz kırılınca cam parçaları saçılır.
+## Zıpkın: tahtanın solundan fırlar, satırı soldan sağa geçer, arkasında ip uzar; geçtiği taşlar kırılır.
+func _fx_harpoon(row: int) -> void:
+	var step := 0.055
+	var t: Texture2D = load(GB_TEX["zipkin"])
+	var hs: Sprite2D = null
+	var rope: Line2D = null
+	if not fast_mode:
+		hs = Sprite2D.new()
+		hs.texture = t
+		var k := CELL * 1.9 / float(t.get_width())
+		hs.scale = Vector2(k, k)
+		hs.z_index = 12
+		var y := cell_pos(Vector2i(0, row)).y
+		var x0 := cell_pos(Vector2i(0, row)).x - CELL * 1.6
+		var x1 := cell_pos(Vector2i(COLS - 1, row)).x + CELL * 2.6
+		hs.position = Vector2(x0, y)
+		fx_root.add_child(hs)
+		rope = Line2D.new()
+		rope.width = CELL * 0.07
+		rope.default_color = Color("b07a3a")
+		rope.points = PackedVector2Array([Vector2(x0 - CELL * 3.0, y), Vector2(x0, y)])
+		rope.z_index = 11
+		fx_root.add_child(rope)
+		var dur := (x1 - x0) / CELL * step
+		var tw := hs.create_tween()
+		tw.tween_method(func(xx: float):
+			if is_instance_valid(hs):
+				hs.position.x = xx
+				rope.set_point_position(1, Vector2(xx - CELL * 0.6, y)), x0, x1, dur)
+		tw.tween_property(hs, "modulate:a", 0.0, 0.15)
+		tw.parallel().tween_property(rope, "modulate:a", 0.0, 0.15)
+		tw.tween_callback(func():
+			hs.queue_free()
+			rope.queue_free())
+		_shake(5.0)
+		await _wait(step * 2.2)
+	for x in COLS:
+		var cc := Vector2i(x, row)
+		if in_bounds(cc):
+			if not fast_mode:
+				_spark_at(cell_pos(cc), Color(1.0, 0.9, 0.6))
+			hit_cell(cc)
+		if not fast_mode:
+			await _wait(step)
+	if not fast_mode:
+		await _wait(0.15)
+
+
+## Çapa: tahtanın üstünden zincirle iner, sütunu yukarıdan aşağı geçer; dipte yere çarpar.
+func _fx_anchor(col: int) -> void:
+	var step := 0.055
+	var t: Texture2D = load(GB_TEX["capa"])
+	var an: Sprite2D = null
+	var chain_l: Line2D = null
+	if not fast_mode:
+		an = Sprite2D.new()
+		an.texture = t
+		var k := CELL * 1.8 / float(t.get_height())
+		an.scale = Vector2(k, k)
+		an.z_index = 12
+		var x := cell_pos(Vector2i(col, 0)).x
+		var y0 := cell_pos(Vector2i(col, 0)).y - CELL * 1.4
+		var y1 := cell_pos(Vector2i(col, ROWS - 1)).y
+		an.position = Vector2(x, y0)
+		fx_root.add_child(an)
+		chain_l = Line2D.new()
+		chain_l.width = CELL * 0.08
+		chain_l.default_color = Color("8f7a5a")
+		chain_l.points = PackedVector2Array([Vector2(x, y0 - CELL * 4.0), Vector2(x, y0)])
+		chain_l.z_index = 11
+		fx_root.add_child(chain_l)
+		var dur := (y1 - y0) / CELL * step
+		var tw := an.create_tween()
+		tw.tween_method(func(yy: float):
+			if is_instance_valid(an):
+				an.position.y = yy
+				an.rotation = sin(yy * 0.03) * 0.08
+				chain_l.set_point_position(1, Vector2(x, yy - CELL * 0.6)), y0, y1, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func():
+			_shake(9.0)
+			_dust(Vector2(x, y1 + CELL * 0.3), 2, Color(1, 0.97, 0.9, 0.9), 0.9))
+		tw.tween_property(an, "position:y", y1 - CELL * 0.3, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(an, "modulate:a", 0.0, 0.2)
+		tw.parallel().tween_property(chain_l, "modulate:a", 0.0, 0.2)
+		tw.tween_callback(func():
+			an.queue_free()
+			chain_l.queue_free())
+		await _wait(step * 1.4)
+	for y in ROWS:
+		var cc := Vector2i(col, y)
+		if in_bounds(cc):
+			hit_cell(cc)
+		if not fast_mode:
+			await _wait(step * (1.0 - 0.3 * float(y) / ROWS))
+	if not fast_mode:
+		await _wait(0.15)
+
+
+## Sihirli Zar: tahtanın ortasında belirir, zıplayıp yuvarlanır, parlayarak söner (ardından taşlar karışır).
+func _fx_dice() -> void:
+	if fast_mode:
+		return
+	var t: Texture2D = load(GB_TEX["zar"])
+	var d := Sprite2D.new()
+	d.texture = t
+	var k := CELL * 2.2 / float(t.get_height())
+	d.scale = Vector2.ZERO
+	var center := (cell_pos(Vector2i(0, 0)) + cell_pos(Vector2i(COLS - 1, ROWS - 1))) * 0.5
+	d.position = center + Vector2(-CELL * 2.0, CELL * 1.0)
+	d.z_index = 12
+	fx_root.add_child(d)
+	var tw := d.create_tween()
+	tw.tween_property(d, "scale", Vector2(k, k), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for i in 3:
+		var tx := d.position.x + CELL * (1.0 + i * 0.35) * (1.0 if i < 2 else 0.4)
+		tw.tween_property(d, "position", Vector2(tx, center.y - CELL * (1.4 - i * 0.4)), 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(d, "rotation", d.rotation + PI * (i + 1) * 0.5, 0.28)
+		tw.tween_property(d, "position:y", center.y, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func():
+			_shake(4.0)
+			d.flip_h = not d.flip_h)
+	tw.tween_property(d, "rotation", 0.0, 0.12)
+	tw.tween_callback(func(): _flash(center, Color(0.85, 0.7, 1.0), 4.0))
+	tw.tween_property(d, "scale", Vector2(k, k) * 1.3, 0.1)
+	tw.parallel().tween_property(d, "modulate:a", 0.0, 0.18)
+	tw.tween_callback(d.queue_free)
+	await tw.finished
+
+
+## Kavanoz kırılınca cam kırıkları saçılır, parlar.
 func _fx_shatter(at: Vector2) -> void:
-	for i in 7:
-		var s := Sprite2D.new()
-		s.texture = tex_fx["shard"]
-		s.modulate = Color("c9a2ff") if i % 2 == 0 else Color("f2e6ff")
-		var sc := CELL * randf_range(0.16, 0.26) / 128.0
-		s.scale = Vector2(sc, sc)
-		s.position = at
-		s.rotation = randf() * TAU
-		s.z_index = 6
-		fx_root.add_child(s)
-		var ang := randf_range(-PI, 0.0)
-		var v := Vector2(cos(ang), sin(ang)) * randf_range(CELL * 1.2, CELL * 2.6)
-		_fly_gravity(s, v, 0.6)
+	_debris(at, ["cam1", "cam2", "cam3", "cam4", "cam5", "cam6"], 7, 0.44, Vector2(2.0, 3.8), 0.9)
+	_debris(at, ["parilti"], 3, 0.3, Vector2(1.0, 2.2), 0.5)
+	_flash(at, Color(0.85, 0.6, 1.0), 1.8)
 
 
-## Sandık kırılınca gerçek sandık resminden kesilmiş tahta parçaları fırlayıp düşer.
+## Sandık kırılınca: toz patlaması, büyük tahta parçaları fırlar, dönerek düşer, kıymıklar.
 func _fx_chunks(at: Vector2, _cols: Array) -> void:
-	var tex: Texture2D = tex_box[0]
-	var w := float(tex.get_width())
-	var h := float(tex.get_height())
-	for i in 9:
-		var s := Sprite2D.new()
-		s.texture = tex
-		s.region_enabled = true
-		var rw := w * randf_range(0.28, 0.5)
-		var rh := h * randf_range(0.14, 0.3)
-		if i % 2 == 0:
-			var t := rw
-			rw = rh
-			rh = t
-		s.region_rect = Rect2(randf_range(0, w - rw), randf_range(0, h - rh), rw, rh)
-		var k := CELL * 0.95 / w
-		s.scale = Vector2(k, k)
-		s.position = at + Vector2(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3)) * CELL
-		s.rotation = randf() * TAU
-		s.z_index = 6
-		fx_root.add_child(s)
-		var ang := randf_range(-PI * 0.9, -PI * 0.1)
-		_fly_gravity(s, Vector2(cos(ang), sin(ang)) * randf_range(CELL * 1.8, CELL * 3.8), 1.0)
-	_flash(at, Color(1, 0.85, 0.5), 1.2)
+	_flash(at, Color(1, 0.95, 0.8), 1.6)
+	_dust(at, 2, Color(1, 0.97, 0.9, 0.95), 0.9)
+	_debris(at, ["tahta_kose1", "tahta_kose2", "tahta_kose3", "tahta_uzun", "tahta_orta", "tahta_kisa"], 5, 0.52, Vector2(2.2, 4.4), 1.0)
+	_debris(at, ["kiymik1", "kiymik2"], 2, 0.26, Vector2(2.0, 3.6), 0.8)
 
 
 ## Yerçekimiyle uçan parça: önce fırlar, sonra düşer ve söner.
@@ -3456,9 +3791,9 @@ func _fly_gravity(s: Node2D, v: Vector2, life: float, delay := 0.0) -> void:
 	tw.tween_callback(s.queue_free)
 
 
-## Roket ikiye ayrılır: iki yarı zıt yönlere uçar, arkalarında incelerek sönen alevli iz bırakır.
-## Hız, karelerin kırılma hızıyla aynı (kare başına 0.03 sn).
-func _fx_rocket(c: Vector2i, horiz: bool) -> void:
+## Roket: önce yerinde titreyip parlar (ateşleme), sonra iki koniye ayrılır; koniler zıt yönlere uçar,
+## arkalarında satır boyunca kalan kalın parlak iz bırakır. Hız, karelerin kırılma hızıyla aynı.
+func _fx_rocket(c: Vector2i, horiz: bool, big := 1.0) -> void:
 	if fast_mode:
 		return
 	var tex: Texture2D = tex_sp[Sp.ROCKET_H]
@@ -3466,52 +3801,113 @@ func _fx_rocket(c: Vector2i, horiz: bool) -> void:
 	var h := float(tex.get_height())
 	var origin := cell_pos(c)
 	var n := COLS if horiz else ROWS
-	var dist := CELL * (n + 2)
-	var dur := 0.03 * (n + 2)
-	_flash(origin, Color(1.0, 0.85, 0.5), 1.6)
+	var dist := CELL * (n + 3)
+	var dur := ROCKET_STEP * (n + 3)
+	var rot := 0.0 if horiz else PI * 0.5
+	var b := base_scale() * 1.1 * big
+	# Ateşleme: titreme + büyüme + parlama
+	var body := Sprite2D.new()
+	body.texture = tex
+	body.rotation = rot
+	body.scale = b
+	body.position = origin
+	body.z_index = 9
+	fx_root.add_child(body)
+	var glow := Sprite2D.new()
+	glow.texture = tex_fx["glow"]
+	glow.material = fx_add
+	glow.modulate = Color(1.0, 0.75, 0.35, 0.0)
+	glow.position = origin
+	glow.scale = Vector2.ONE * CELL * 2.2 * big / 128.0
+	glow.z_index = 8
+	fx_root.add_child(glow)
+	var ig := glow.create_tween().set_parallel()
+	ig.tween_method(func(t: float):
+		if is_instance_valid(body):
+			body.position = origin + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * CELL * 0.05 * t
+			body.scale = b * (1.0 + 0.22 * t), 0.0, 1.0, ROCKET_IGNITE)
+	ig.tween_property(glow, "modulate:a", 0.95, ROCKET_IGNITE)
+	ig.chain().tween_callback(func():
+		body.queue_free()
+		_flash(origin, Color(1.0, 0.85, 0.5), 2.0 * big)
+		_debris(origin, ["roket_halka1", "roket_halka2"], 2, 0.4 * big, Vector2(1.6, 2.6), 0.7, 0.0, true)
+		_debris(origin, ["alev1", "alev2"], 2, 0.3 * big, Vector2(1.0, 2.0), 0.4, 0.0, true))
+	ig.chain().tween_property(glow, "modulate:a", 0.0, 0.25)
+	ig.chain().tween_callback(glow.queue_free)
 	for dir in [-1, 1]:
 		var v := Vector2(dir, 0) if horiz else Vector2(0, dir)
 		var half := Sprite2D.new()
 		half.texture = tex
 		half.region_enabled = true
 		half.region_rect = Rect2(0, 0, w * 0.5, h) if dir < 0 else Rect2(w * 0.5, 0, w * 0.5, h)
-		half.scale = base_scale() * 1.15
-		half.rotation = 0.0 if horiz else PI * 0.5
-		half.position = origin + v * CELL * 0.22
-		half.z_index = 8
+		half.scale = b * 1.2
+		half.rotation = rot
+		half.position = origin + v * CELL * 0.2
+		half.z_index = 9
+		half.visible = false
 		fx_root.add_child(half)
-		var trail := Line2D.new()
-		trail.width = CELL * 0.55
-		var curve := Curve.new()
-		curve.add_point(Vector2(0, 0.0))
-		curve.add_point(Vector2(1, 1.0))
-		trail.width_curve = curve
-		var grad := Gradient.new()
-		grad.set_color(0, Color(1.0, 0.3, 0.05, 0.0))
-		grad.set_color(1, Color(1.0, 0.98, 0.8, 1.0))
-		grad.add_point(0.45, Color(1.0, 0.5, 0.1, 0.8))
-		grad.add_point(0.8, Color(1.0, 0.8, 0.3, 0.95))
-		trail.gradient = grad
-		trail.begin_cap_mode = Line2D.LINE_CAP_ROUND
-		trail.end_cap_mode = Line2D.LINE_CAP_ROUND
-		trail.points = PackedVector2Array([origin, origin])
-		trail.material = fx_add
-		trail.z_index = 7
-		fx_root.add_child(trail)
+		var fire := Sprite2D.new()
+		fire.texture = tex_fx["glow"]
+		fire.material = fx_add
+		fire.modulate = Color(1.0, 0.6, 0.15, 0.95)
+		fire.scale = Vector2(1.4, 0.8) * CELL * 0.9 * big / 128.0
+		fire.rotation = rot
+		fire.z_index = 8
+		fire.visible = false
+		fx_root.add_child(fire)
+		var lines := []
+		for li in 2:
+			var trail := Line2D.new()
+			trail.width = CELL * (0.95 if li == 0 else 0.36) * big
+			var curve := Curve.new()
+			curve.add_point(Vector2(0, 0.35))
+			curve.add_point(Vector2(0.85, 1.0))
+			curve.add_point(Vector2(1, 0.7))
+			trail.width_curve = curve
+			var grad := Gradient.new()
+			if li == 0:
+				grad.set_color(0, Color(1.0, 0.35, 0.05, 0.25))
+				grad.set_color(1, Color(1.0, 0.75, 0.25, 0.85))
+			else:
+				grad.set_color(0, Color(1.0, 0.85, 0.5, 0.5))
+				grad.set_color(1, Color(1.0, 1.0, 0.92, 1.0))
+			trail.gradient = grad
+			trail.begin_cap_mode = Line2D.LINE_CAP_ROUND
+			trail.end_cap_mode = Line2D.LINE_CAP_ROUND
+			trail.points = PackedVector2Array([origin, origin])
+			trail.material = fx_add
+			trail.z_index = 7
+			fx_root.add_child(trail)
+			lines.append(trail)
 		var p0 := half.position
+		var last := [0.0]
 		var tw := half.create_tween()
+		tw.tween_interval(ROCKET_IGNITE)
+		tw.tween_callback(func():
+			half.visible = true
+			fire.visible = true)
 		tw.tween_method(func(t: float):
 			if not is_instance_valid(half):
 				return
 			var pos := p0 + v * dist * t
 			half.position = pos
-			var tail := pos - v * minf(dist * t, CELL * 6.0)
-			trail.points = PackedVector2Array([tail, pos]), 0.0, 1.0, dur)
-		tw.tween_callback(half.queue_free)
-		var tt := trail.create_tween()
-		tt.tween_interval(dur * 0.85)
-		tt.tween_property(trail, "modulate:a", 0.0, 0.2)
-		tt.tween_callback(trail.queue_free)
+			fire.position = pos - v * CELL * 0.42 * big
+			fire.scale.x = CELL * 0.9 * big / 128.0 * randf_range(1.2, 1.7)
+			for ln in lines:
+				ln.points = PackedVector2Array([origin, pos])
+			if t - last[0] > 0.06:
+				last[0] = t
+				_spark_at(pos - v * CELL * 0.5, Color(1.0, 0.8, 0.35))
+				_spark_at(pos - v * CELL * 0.8 + v.orthogonal() * CELL * randf_range(-0.3, 0.3), Color(1.0, 0.95, 0.7)), 0.0, 1.0, dur)
+		tw.tween_callback(func():
+			half.queue_free()
+			fire.queue_free())
+		for ln in lines:
+			var tt: Tween = ln.create_tween()
+			tt.tween_interval(ROCKET_IGNITE + dur * 0.8)
+			tt.tween_property(ln, "modulate:a", 0.0, 0.3)
+			tt.parallel().tween_property(ln, "width", ln.width * 0.3, 0.3)
+			tt.tween_callback(ln.queue_free)
 
 
 ## Bomba: beyaz parlama, genişleyen şok halkası, ekran sarsıntısı ve saçılan kıvılcımlar.
@@ -3520,6 +3916,8 @@ func _fx_bomb(c: Vector2i, radius_cells: float) -> void:
 		return
 	var at := cell_pos(c)
 	_flash(at, Color(1, 0.95, 0.75), radius_cells * 2.6)
+	_debris(at, ["bomba_kabuk1", "bomba_kabuk2", "bomba_kabuk3", "bomba_kabuk4", "bomba_yildiz", "bomba_fitil"], 6, 0.5, Vector2(2.6, 4.6), 0.9, 0.0, true)
+	_dust(at, 2, Color(1, 0.95, 0.85, 0.8), radius_cells * 0.6)
 	for i in 2:
 		var r := Sprite2D.new()
 		r.texture = tex_fx["ring"]
@@ -3574,46 +3972,103 @@ func _fx_ring(c: Vector2i, radius_cells: float) -> void:
 	spawn_burst(cell_pos(c), Color("ffd27a"), 24)
 
 
-## Küre ışını: kalın, parlak (ışık eklemeli) ışın; ucunda parlayan top. Hedefe 0.1 sn'de ulaşır.
-func _fx_beam(from: Vector2i, to: Vector2i, _stagger := true) -> void:
+## Küre ışını: küreden ince çıkıp hedefe doğru kalınlaşan, ortası beyaz kenarı turkuaz, elektrik gibi titreyen
+## parlak şerit. Uzayarak hedefe "atılır"; ucunda ışık topu, hedefte yıldız patlaması + halka + altın kıvılcımlar.
+## Bir süre yelpaze gibi açık kalır, sonra söner.
+func _fx_beam(from: Vector2i, to: Vector2i, _stagger := true, hold := 0.45) -> void:
 	if fast_mode:
 		return
 	var a := cell_pos(from)
 	var b := cell_pos(to)
-	var l := Line2D.new()
-	l.points = PackedVector2Array([a, a])
-	l.width = CELL * 0.3
-	var grad := Gradient.new()
-	grad.set_color(0, Color(1.0, 0.95, 0.7, 0.9))
-	grad.set_color(1, Color(1.0, 1.0, 1.0, 1.0))
-	l.gradient = grad
-	l.begin_cap_mode = Line2D.LINE_CAP_ROUND
-	l.end_cap_mode = Line2D.LINE_CAP_ROUND
-	l.material = fx_add
-	l.z_index = 8
-	fx_root.add_child(l)
+	var lines := []
+	for li in 2:
+		var l := Line2D.new()
+		l.points = PackedVector2Array([a, a])
+		l.width = CELL * (0.46 if li == 0 else 0.16)
+		var curve := Curve.new()
+		curve.add_point(Vector2(0, 0.25))
+		curve.add_point(Vector2(0.8, 1.0))
+		curve.add_point(Vector2(1, 0.75))
+		l.width_curve = curve
+		var grad := Gradient.new()
+		if li == 0:
+			grad.set_color(0, Color(0.4, 0.85, 1.0, 0.35))
+			grad.set_color(1, Color(0.45, 0.95, 1.0, 0.8))
+		else:
+			grad.set_color(0, Color(0.9, 1.0, 1.0, 0.7))
+			grad.set_color(1, Color(1.0, 1.0, 1.0, 1.0))
+		l.gradient = grad
+		l.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		l.end_cap_mode = Line2D.LINE_CAP_ROUND
+		l.material = fx_add
+		l.z_index = 8
+		fx_root.add_child(l)
+		lines.append(l)
 	var tip := Sprite2D.new()
 	tip.texture = tex_fx["glow"]
 	tip.material = fx_add
-	tip.modulate = Color(1, 1, 0.85)
-	tip.scale = Vector2.ONE * CELL * 0.9 / 128.0
+	tip.modulate = Color(0.85, 1.0, 1.0)
+	tip.scale = Vector2.ONE * CELL * 1.0 / 128.0
 	tip.position = a
 	tip.z_index = 9
 	fx_root.add_child(tip)
-	var tw := l.create_tween()
+	var w0: float = lines[0].width
+	var w1: float = lines[1].width
+	var tw := tip.create_tween()
 	tw.tween_method(func(t: float):
 		var p := a.lerp(b, t)
-		l.set_point_position(1, p)
-		tip.position = p, 0.0, 1.0, 0.1).set_ease(Tween.EASE_OUT)
+		for l in lines:
+			l.set_point_position(1, p)
+		tip.position = p, 0.0, 1.0, 0.07).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func(): _beam_hit(b))
+	# Titreşen kalınlık (elektrik gibi)
+	tw.tween_method(func(_t: float):
+		if is_instance_valid(lines[0]):
+			var f := randf_range(0.7, 1.15)
+			lines[0].width = w0 * f
+			lines[1].width = w1 * randf_range(0.8, 1.2)
+			tip.scale = Vector2.ONE * CELL * randf_range(0.7, 0.95) / 128.0, 0.0, 1.0, hold)
+	tw.tween_method(func(t: float):
+		if is_instance_valid(lines[0]):
+			for l in lines:
+				l.modulate.a = 1.0 - t
+			lines[0].width = w0 * (1.0 - t * 0.7)
+			tip.modulate.a = 1.0 - t, 0.0, 1.0, 0.2)
 	tw.tween_callback(func():
-		_spark_at(b, Color(1, 0.95, 0.7))
-		_spark_at(b, Color(1, 1, 1)))
-	tw.tween_property(l, "width", CELL * 0.06, 0.3)
-	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.3)
-	tw.parallel().tween_property(tip, "modulate:a", 0.0, 0.2)
-	tw.tween_callback(func():
-		l.queue_free()
+		for l in lines:
+			l.queue_free()
 		tip.queue_free())
+
+
+## Işının hedefte bıraktığı iz: beyaz yıldız patlaması, genişleyen halka, küçük altın kıvılcımlar.
+func _beam_hit(at: Vector2) -> void:
+	var st := Sprite2D.new()
+	st.texture = tex_db["parilti"]
+	st.position = at
+	st.z_index = 9
+	var k := CELL * 0.9 / 128.0
+	st.scale = Vector2.ZERO
+	fx_root.add_child(st)
+	var tw := st.create_tween()
+	tw.tween_property(st, "scale", Vector2(k, k), 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(st, "rotation", 0.5, 0.3)
+	tw.tween_property(st, "scale", Vector2.ZERO, 0.18).set_ease(Tween.EASE_IN)
+	tw.tween_callback(st.queue_free)
+	var r := Sprite2D.new()
+	r.texture = tex_fx["ring"]
+	r.material = fx_add
+	r.modulate = Color(0.7, 0.95, 1.0, 0.9)
+	r.position = at
+	r.scale = Vector2(0.1, 0.1)
+	r.z_index = 8
+	fx_root.add_child(r)
+	var rk := CELL * 1.3 / 128.0
+	var rt := r.create_tween().set_parallel()
+	rt.tween_property(r, "scale", Vector2(rk, rk), 0.25).set_ease(Tween.EASE_OUT)
+	rt.tween_property(r, "modulate:a", 0.0, 0.25)
+	rt.chain().tween_callback(r.queue_free)
+	for i in 3:
+		_spark_at(at + Vector2.from_angle(randf() * TAU) * CELL * 0.35, Color(1.0, 0.85, 0.35))
 
 
 ## Kürenin ışın atarken kalan parlak hâli: büyür, ışık saçar, döner. Döndürülen düğüm iş bitince söndürülür.
@@ -3642,6 +4097,13 @@ func _globe_orb(c: Vector2i, power := 1.0) -> Node2D:
 	root.add_child(g)
 	var tw := g.create_tween()
 	tw.tween_property(g, "scale", base_scale() * 1.45 * power, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# Gökkuşağı hâle: rengi döner; küre titrer.
+	var hue := halo.create_tween().set_loops()
+	hue.tween_method(func(h: float):
+		if is_instance_valid(halo):
+			halo.self_modulate = Color.from_hsv(h, 0.45, 1.0)
+		if is_instance_valid(g):
+			g.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * CELL * 0.04, 0.0, 1.0, 0.8)
 	var spin := rays.create_tween().set_loops()
 	spin.tween_property(rays, "rotation", TAU, 1.2).from(0.0)
 	var pulse := halo.create_tween().set_loops()
@@ -3659,6 +4121,7 @@ func _globe_blast(orb: Node2D, power := 1.0) -> void:
 		return
 	var at := orb.position
 	_flash(at, Color(1, 1, 1), 4.0 * power)
+	_debris(at, ["kure_kirmizi", "kure_mavi", "kure_yesil", "kure_sari", "kure_mor", "kure_turuncu", "kure_bant1", "kure_bant2"], 8, 0.36, Vector2(2.4, 4.4), 0.95, 0.0, true)
 	var r := Sprite2D.new()
 	r.texture = tex_fx["ring"]
 	r.material = fx_add
@@ -3736,125 +4199,54 @@ func _layout() -> void:
 func _draw() -> void:
 	if valid.is_empty():
 		return
-	var ci := get_canvas_item()
-	var gap := FRAME_GAP
-	# Tahta zemini: şeklin birleşimi, yumuşak lavanta.
-	var base := StyleBoxFlat.new()
-	base.bg_color = Color("7a68c0")
-	base.set_corner_radius_all(int(gap) + 6)
-	for x in COLS:
-		for y in ROWS:
-			if valid[x][y]:
-				base.draw(ci, Rect2(board_origin + Vector2(x * CELL, y * CELL), Vector2(CELL, CELL)).grow(gap))
-	# Kareler: iki tonlu lavanta karo (dama).
+	var gap := FRAME_GAP * CELL / MAX_CELL
+	var rim := maxf(5.0, CELL * 0.055)
+	var rad := CELL * 0.16
+	# Gölge, koyu dış çizgi, altın şerit, ince iç çizgi, düz açık zemin.
+	_draw_board_layer(gap + rim + 4.0, rad + rim + 4.0, Color(0.05, 0.02, 0.15, 0.35), Vector2(0, 8))
+	_draw_board_layer(gap + rim + 3.0, rad + rim + 3.0, Color("5a2a08"), Vector2.ZERO)
+	_draw_board_layer(gap + rim, rad + rim, Color("f6c443"), Vector2.ZERO)
+	_draw_board_layer(gap + 2.0, rad + 2.0, Color("b8731a"), Vector2.ZERO)
+	_draw_board_layer(gap, rad, Color("cdc6f1"), Vector2.ZERO)
 	for x in COLS:
 		for y in ROWS:
 			if not valid[x][y]:
 				continue
 			var r := Rect2(board_origin + Vector2(x * CELL, y * CELL), Vector2(CELL, CELL))
-			draw_texture_rect(tex_karo[(x + y) % 2], r, false, Color(1.04, 1.04, 1.04))
+			if (x + y) % 2 == 1:
+				draw_rect(r, Color(1, 1, 1, 0.07))
 			if shadow[x][y] > 0:
-				# Sis: tek katlı, karonun üstünü kaplar.
-				draw_texture_rect(tex_fog[1], r.grow(-1), false)
-	_draw_frame(gap)
+				# Sis: tek kat açık, iki kat koyu.
+				draw_texture_rect(tex_fog[0] if shadow[x][y] == 1 else tex_fog[1], r.grow(-1), false)
+
+
+## Tahta şeklinin birleşimi: her hücre büyütülür, yalnız dış (dışbükey) köşeler yuvarlanır.
+func _draw_board_layer(grow: float, radius: float, col: Color, off: Vector2) -> void:
+	var ci := get_canvas_item()
+	for x in COLS:
+		for y in ROWS:
+			if not valid[x][y]:
+				continue
+			var c := Vector2i(x, y)
+			var up := _cell_on(c + Vector2i(0, -1))
+			var dn := _cell_on(c + Vector2i(0, 1))
+			var lf := _cell_on(c + Vector2i(-1, 0))
+			var rt := _cell_on(c + Vector2i(1, 0))
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = col
+			sb.anti_aliasing = true
+			sb.corner_radius_top_left = int(radius) if not up and not lf else 0
+			sb.corner_radius_top_right = int(radius) if not up and not rt else 0
+			sb.corner_radius_bottom_left = int(radius) if not dn and not lf else 0
+			sb.corner_radius_bottom_right = int(radius) if not dn and not rt else 0
+			var r := Rect2(board_origin + Vector2(x * CELL, y * CELL) + off, Vector2(CELL, CELL))
+			# Komşuya doğru büyütme, aradaki dikişi kapatır.
+			r = r.grow_individual(grow if not lf else 1.0, grow if not up else 1.0, grow if not rt else 1.0, grow if not dn else 1.0)
+			sb.draw(ci, r)
 
 
 func _cell_on(c: Vector2i) -> bool:
 	return in_bounds(c) and valid[c.x][c.y]
-
-
-## Altın çerçeve: şeklin kenarını takip eden şeritler, dış köşelerde süslü köşe, iç köşelerde yuvarlak eklem.
-func _draw_frame(gap: float) -> void:
-	var k := FRAME_K * CELL / MAX_CELL
-	var fw := float(tex_frame.get_width())
-	var fh := float(tex_frame.get_height())
-	var src_top := Rect2(300, 0, 300, 72)
-	var src_bottom := Rect2(300, fh - 72, 300, 72)
-	var src_left := Rect2(0, 300, 72, 300)
-	var src_right := Rect2(fw - 72, 300, 72, 300)
-	var corners := {}
-	var joints := {}
-	var dirs := {
-		"up": [Vector2i(0, -1), Vector2i(1, 0)],
-		"down": [Vector2i(0, 1), Vector2i(1, 0)],
-		"left": [Vector2i(-1, 0), Vector2i(0, 1)],
-		"right": [Vector2i(1, 0), Vector2i(0, 1)],
-	}
-	for x in COLS:
-		for y in ROWS:
-			var c := Vector2i(x, y)
-			if not valid[x][y]:
-				continue
-			var r := Rect2(board_origin + Vector2(x * CELL, y * CELL), Vector2(CELL, CELL))
-			for key in dirs.keys():
-				var dir: Vector2i = dirs[key][0]
-				var perp: Vector2i = dirs[key][1]
-				if _cell_on(c + dir):
-					continue
-				var ext := [0.0, 0.0]
-				for si in 2:
-					var side: Vector2i = perp * (-1 if si == 0 else 1)
-					var nb: Vector2i = c + side
-					if _cell_on(nb) and not _cell_on(nb + dir):
-						ext[si] = 0.0
-					elif not _cell_on(nb):
-						ext[si] = gap
-						var vx := r.position.x - gap if (side.x < 0 or (perp.y != 0 and dir.x < 0)) else r.end.x + gap
-						var vy := r.position.y - gap if (side.y < 0 or (perp.x != 0 and dir.y < 0)) else r.end.y + gap
-						if perp.x != 0:
-							vx = r.position.x - gap if side.x < 0 else r.end.x + gap
-							vy = r.position.y - gap if dir.y < 0 else r.end.y + gap
-						else:
-							vx = r.position.x - gap if dir.x < 0 else r.end.x + gap
-							vy = r.position.y - gap if side.y < 0 else r.end.y + gap
-						var corner_key := ("t" if vy < r.get_center().y else "b") + ("l" if vx < r.get_center().x else "r")
-						corners[Vector2(vx, vy)] = corner_key
-					else:
-						ext[si] = -gap
-						var jx: float
-						var jy: float
-						if perp.x != 0:
-							jx = r.position.x + gap if side.x < 0 else r.end.x - gap
-							jy = r.position.y - gap if dir.y < 0 else r.end.y + gap
-						else:
-							jx = r.position.x - gap if dir.x < 0 else r.end.x + gap
-							jy = r.position.y + gap if side.y < 0 else r.end.y - gap
-						joints[Vector2(jx, jy)] = true
-				match key:
-					"up":
-						var ly := r.position.y - gap
-						draw_texture_rect_region(tex_frame, Rect2(r.position.x - ext[0], ly - 35.5 * k, CELL + ext[0] + ext[1], 72 * k), src_top)
-					"down":
-						var ly := r.end.y + gap
-						draw_texture_rect_region(tex_frame, Rect2(r.position.x - ext[0], ly - 33.0 * k, CELL + ext[0] + ext[1], 72 * k), src_bottom)
-					"left":
-						var lx := r.position.x - gap
-						draw_texture_rect_region(tex_frame, Rect2(lx - 33.5 * k, r.position.y - ext[0], 72 * k, CELL + ext[0] + ext[1]), src_left)
-					"right":
-						var lx := r.end.x + gap
-						draw_texture_rect_region(tex_frame, Rect2(lx - 36.5 * k, r.position.y - ext[0], 72 * k, CELL + ext[0] + ext[1]), src_right)
-	var cs := 140.0
-	for p in corners.keys():
-		var kind: String = corners[p]
-		var src: Rect2
-		var anchor: Vector2
-		match kind:
-			"tl":
-				src = Rect2(0, 0, cs, cs)
-				anchor = Vector2(33.5, 35.5)
-			"tr":
-				src = Rect2(fw - cs, 0, cs, cs)
-				anchor = Vector2(cs - (fw - (fw - 36.5)), 35.5)
-			"bl":
-				src = Rect2(0, fh - cs, cs, cs)
-				anchor = Vector2(33.5, cs - 33.0)
-			_:
-				src = Rect2(fw - cs, fh - cs, cs, cs)
-				anchor = Vector2(cs - 36.5, cs - 33.0)
-		draw_texture_rect_region(tex_frame, Rect2(p - anchor * k, Vector2(cs, cs) * k), src)
-	var js := 46.0 * k / FRAME_K * 0.5
-	for p in joints.keys():
-		draw_texture_rect(tex_joint, Rect2(p - Vector2(js, js) * 0.5, Vector2(js, js)), false)
 
 
 # ================================================================ arayüz
@@ -3910,7 +4302,7 @@ func _build_hud() -> void:
 	layer.add_child(hud_root)
 
 	var vs := get_viewport_rect().size
-	var bar_tex: Texture2D = load("res://assets/ui/hud_bar2.png")
+	var bar_tex: Texture2D = load("res://assets/ui/hud_bar3.png")
 	var bw := minf(vs.x - 16.0, 1064.0)
 	var k := bw / float(bar_tex.get_width())
 	hud_k = k
@@ -3923,8 +4315,8 @@ func _build_hud() -> void:
 	hud_top = top
 
 	# Portre: altın halkanın arkasında, daireye kırpılmış.
-	var ring_c := Vector2(539.0, 574.5) * k
-	var rr := 375.0 * k
+	var ring_c := Vector2(315.0, 324.0) * k
+	var rr := 228.0 * k
 	var clip := Panel.new()
 	var csb := StyleBoxFlat.new()
 	csb.bg_color = Color("4a24a0")
@@ -3949,8 +4341,8 @@ func _build_hud() -> void:
 	var fsb := StyleBoxFlat.new()
 	fsb.bg_color = Color("ffb21e")
 	fsb.border_color = Color("c96a00")
-	fsb.border_width_bottom = int(maxf(2.0, 8.0 * k))
-	fsb.set_corner_radius_all(int(34.0 * k))
+	fsb.border_width_bottom = int(maxf(2.0, 5.0 * k))
+	fsb.set_corner_radius_all(int(19.0 * k))
 	star_fill.add_theme_stylebox_override("panel", fsb)
 	star_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	star_fill.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
@@ -3961,15 +4353,15 @@ func _build_hud() -> void:
 	shine.add_theme_stylebox_override("panel", ssb)
 	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shine.anchor_right = 1.0
-	shine.offset_left = 14.0 * k
-	shine.offset_right = -14.0 * k
-	shine.offset_top = 10.0 * k
-	shine.offset_bottom = 26.0 * k
+	shine.offset_left = 10.0 * k
+	shine.offset_right = -10.0 * k
+	shine.offset_top = 6.0 * k
+	shine.offset_bottom = 16.0 * k
 	star_fill.add_child(shine)
-	star_x0 = 903.0 * k
-	star_x1 = 2904.0 * k
-	star_fill.position = Vector2(star_x0 + 4.0 * k, 961.0 * k)
-	star_fill.size = Vector2(0, 68.0 * k)
+	star_x0 = 560.0 * k
+	star_x1 = 1957.0 * k
+	star_fill.position = Vector2(star_x0 + 2.0 * k, 540.0 * k)
+	star_fill.size = Vector2(0, 40.0 * k)
 
 	var bar := TextureRect.new()
 	bar.texture = bar_tex
@@ -3984,7 +4376,7 @@ func _build_hud() -> void:
 	for i in 3:
 		var holder := Control.new()
 		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		holder.size = Vector2(232, 248) * k
+		holder.size = Vector2(150, 160) * k
 		holder.pivot_offset = holder.size * 0.5
 		top.add_child(holder)
 		var sock := TextureRect.new()
@@ -3992,7 +4384,6 @@ func _build_hud() -> void:
 		sock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		sock.set_anchors_preset(Control.PRESET_FULL_RECT)
 		sock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sock.visible = i < 2
 		holder.add_child(sock)
 		var st := TextureRect.new()
 		st.name = "Star"
@@ -4000,27 +4391,27 @@ func _build_hud() -> void:
 		st.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		st.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		st.set_anchors_preset(Control.PRESET_FULL_RECT)
-		st.offset_left = 20 * k
-		st.offset_right = -20 * k
-		st.offset_top = 22 * k
-		st.offset_bottom = -14 * k
+		st.offset_left = 13 * k
+		st.offset_right = -13 * k
+		st.offset_top = 14 * k
+		st.offset_bottom = -9 * k
 		st.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		st.visible = false
 		holder.add_child(st)
 		star_nodes.append(holder)
 
 	# Sekme yazıları
-	for t in [[tr("GOAL"), Rect2(1290, 200, 920, 175)], [tr("MOVES"), Rect2(2570, 222, 488, 150)]]:
-		var tl := make_label(t[0], int(120 * k), Color.WHITE, 10)
+	for t in [[tr("GOAL"), Rect2(820, 56, 587, 116)], [tr("MOVES"), Rect2(1651, 64, 326, 106)]]:
+		var tl := make_label(t[0], int(76 * k), Color("6b3a00"), 0)
 		tl.position = t[1].position * k
 		tl.size = t[1].size * k
 		top.add_child(tl)
 
 	# Hedefler (geniş krem kutu)
-	var well := Rect2(1089, 431, 1340, 383)
+	var well := Rect2(655, 201, 896, 243)
 	goal_row = HBoxContainer.new()
 	goal_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	goal_row.add_theme_constant_override("separation", int(70 * k))
+	goal_row.add_theme_constant_override("separation", int(46 * k))
 	goal_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	goal_row.position = well.position * k
 	goal_row.size = well.size * k
@@ -4028,9 +4419,9 @@ func _build_hud() -> void:
 	goal_icon_size = well.size.y * k * 0.86
 
 	# Hamle (küçük krem kutu)
-	moves_label = make_label("", int(270 * k), Color("3a2470"), 0)
-	moves_label.position = Vector2(2537, 446) * k
-	moves_label.size = Vector2(563, 366) * k
+	moves_label = make_label("", int(170 * k), Color("1d4f73"), 0)
+	moves_label.position = Vector2(1608, 205) * k
+	moves_label.size = Vector2(412, 238) * k
 	top.add_child(moves_label)
 
 	# Bölüm numarası: halkanın altında şerit
@@ -4053,17 +4444,17 @@ func _build_hud() -> void:
 	top.add_child(pc)
 
 	# Alt sıra: kilitli güçlendirici yuvaları ve ayarlar düğmesi
-	var slot := 150.0
+	var slot := 185.0
 	var by := vs.y - inset_bottom - 24.0 - slot
 	var slots := HBoxContainer.new()
-	slots.add_theme_constant_override("separation", 22)
-	slots.position = Vector2(34, by)
+	slots.add_theme_constant_override("separation", 16)
+	slots.position = Vector2(26, by)
 	slots.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_root.add_child(slots)
 	booster_slots = slots
 	slot_size = slot
-	menu_btn = UiKit.image_button("res://assets/ui/btn_ayar.png", Vector2(slot, slot), _open_game_menu)
-	menu_btn.position = Vector2(vs.x - 34 - slot, by)
+	menu_btn = UiKit.image_button("res://assets/ui/btn_ayar2.png", Vector2(slot, slot), _open_game_menu)
+	menu_btn.position = Vector2(vs.x - 26 - slot, by)
 	hud_root.add_child(menu_btn)
 
 	bubble = PanelContainer.new()
@@ -4095,12 +4486,12 @@ func _setup_stars() -> void:
 	stars_lit = 0
 	shown_score = 0.0
 	var k := hud_k
-	var cy := 995.0 * k
+	var cy := 560.0 * k
 	for i in 3:
 		var h: Control = star_nodes[i]
 		var x := star_x0 + (star_x1 - star_x0) * float(star_th[i]) / float(star_th[2])
 		if i == 2:
-			x = star_x1
+			x = star_x1 - 30.0 * k
 		h.position = Vector2(x, cy) - h.size * 0.5
 		h.scale = Vector2.ONE
 		h.get_node("Star").visible = false
@@ -4111,7 +4502,7 @@ func _draw_star_bar() -> void:
 	var f := clampf(shown_score / float(star_th[2]), 0.0, 1.0)
 	var w := (star_x1 - star_x0) * f
 	star_fill.size.x = w
-	star_fill.visible = w > 70.0 * hud_k
+	star_fill.visible = w > 40.0 * hud_k
 	var lit := 0
 	for i in 3:
 		if shown_score >= star_th[i]:
@@ -4142,10 +4533,10 @@ func earned_stars() -> int:
 # ================================================================ oyun içi güçlendiriciler
 
 const GB_TEX := {
-	"asa": "res://assets/ui/gc_asa.png",
-	"isin": "res://assets/ui/gc_isin.png",
-	"ok": "res://assets/ui/gc_ok.png",
-	"ruzgar": "res://assets/ui/gc_ruzgar.png",
+	"cekic": "res://assets/ui/gc_cekic.png",
+	"zipkin": "res://assets/ui/gc_zipkin.png",
+	"capa": "res://assets/ui/gc_capa.png",
+	"zar": "res://assets/ui/gc_zar.png",
 }
 
 
@@ -4158,27 +4549,33 @@ func _build_booster_slots() -> void:
 	for k in Progress.GAME_BOOSTERS:
 		var lv: int = Progress.GAME_BOOSTER_LEVEL[k]
 		if level_num < lv:
-			var sc := UiKit.image_button("res://assets/ui/kilit_yuva.png", Vector2(slot, slot), func(): show_toast(tr("UNLOCK_AT") % lv, 1.4))
-			var sl := make_label(tr("SLOT_LEVEL") % lv, 40, Color("7a3a08"), 0)
+			var sc := UiKit.image_button("res://assets/ui/btn_slot_kilit.png", Vector2(slot, slot), func(): show_toast(tr("UNLOCK_AT") % lv, 1.4))
+			sc.modulate = Color(0.72, 0.72, 0.78)
+			var sl := make_label(tr("SLOT_LEVEL") % lv, 34, Color.WHITE, 8)
 			sl.set_anchors_preset(Control.PRESET_FULL_RECT)
-			sl.offset_top = slot * 0.48
-			sl.offset_bottom = -slot * 0.14
+			sl.offset_top = slot * 0.62
+			sl.offset_bottom = -slot * 0.02
 			sc.add_child(sl)
 			booster_slots.add_child(sc)
 			continue
 		var c := Control.new()
 		c.custom_minimum_size = Vector2(slot, slot)
 		c.pivot_offset = Vector2(slot, slot) * 0.5
-		var disc := Panel.new()
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("6a3fcf")
-		sb.border_color = Color("f3c35b")
-		sb.set_border_width_all(6)
-		sb.set_corner_radius_all(int(slot * 0.28))
-		sb.shadow_color = Color(0, 0, 0, 0.3)
-		sb.shadow_size = 6
-		sb.shadow_offset = Vector2(0, 5)
-		disc.add_theme_stylebox_override("panel", sb)
+		var glow := TextureRect.new()
+		glow.name = "Glow"
+		glow.texture = tex_fx["glow"]
+		glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		glow.set_anchors_preset(Control.PRESET_FULL_RECT)
+		glow.offset_left = -slot * 0.35
+		glow.offset_top = -slot * 0.35
+		glow.offset_right = slot * 0.35
+		glow.offset_bottom = slot * 0.35
+		glow.modulate = Color(0.55, 1.0, 0.6, 0.0)
+		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_child(glow)
+		var disc := TextureRect.new()
+		disc.texture = load("res://assets/ui/btn_slot.png")
+		disc.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		disc.set_anchors_preset(Control.PRESET_FULL_RECT)
 		disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		c.add_child(disc)
@@ -4187,16 +4584,18 @@ func _build_booster_slots() -> void:
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.set_anchors_preset(Control.PRESET_FULL_RECT)
-		icon.offset_left = 12
-		icon.offset_top = 10
-		icon.offset_right = -12
-		icon.offset_bottom = -14
+		icon.offset_left = slot * 0.17
+		icon.offset_top = slot * 0.15
+		icon.offset_right = -slot * 0.17
+		icon.offset_bottom = -slot * 0.19
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		c.add_child(icon)
-		var badge := Panel.new()
+		var badge := TextureRect.new()
 		badge.name = "Badge"
-		badge.position = Vector2(slot - 56, slot - 56)
-		badge.size = Vector2(66, 66)
+		badge.texture = load("res://assets/ui/rozet.png")
+		badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		badge.position = Vector2(slot - 58, slot - 58)
+		badge.size = Vector2(70, 70)
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		c.add_child(badge)
 		var bl := UiKit.label("", 38, Color.WHITE, 8, Color("6e0a0a"))
@@ -4205,7 +4604,7 @@ func _build_booster_slots() -> void:
 		badge.add_child(bl)
 		UiKit.tactile_area(c, func(): _on_booster_slot(k))
 		booster_slots.add_child(c)
-		gb_nodes[k] = {"node": c, "style": sb, "badge": badge, "num": bl}
+		gb_nodes[k] = {"node": c, "glow": glow, "badge": badge, "num": bl}
 	_refresh_booster_slots()
 
 
@@ -4213,16 +4612,9 @@ func _refresh_booster_slots() -> void:
 	for k in gb_nodes.keys():
 		var d: Dictionary = gb_nodes[k]
 		var n: int = Progress.game_boosters.get(k, 0)
-		var bsb := StyleBoxFlat.new()
-		bsb.set_corner_radius_all(40)
-		bsb.border_color = Color.WHITE
-		bsb.set_border_width_all(4)
-		bsb.bg_color = Color("e0362c") if n > 0 else Color("3fbf2c")
-		d["badge"].add_theme_stylebox_override("panel", bsb)
 		d["num"].text = str(n) if n > 0 else "+"
 		var on: bool = booster_mode == k
-		d["style"].border_color = Color("7dff5a") if on else Color("f3c35b")
-		d["style"].bg_color = Color("8a5cf0") if on else Color("6a3fcf")
+		d["glow"].modulate.a = 0.85 if on else 0.0
 		var node: Control = d["node"]
 		if on:
 			var tw := node.create_tween().set_loops()
@@ -4250,7 +4642,7 @@ func _on_booster_slot(k: String) -> void:
 		Shop.buy_game_booster(hud_root, k, _refresh_booster_slots)
 		return
 	clear_selection()
-	if k == "ruzgar":
+	if k == "zar":
 		_use_booster(k, INVALID)
 		return
 	booster_mode = k
@@ -4260,7 +4652,7 @@ func _on_booster_slot(k: String) -> void:
 
 func _use_booster(k: String, c: Vector2i) -> void:
 	CrashLog.crumb("güçlendirici %s %s" % [k, c])
-	if rt_on and k == "ruzgar" and not rt_quiet():
+	if rt_on and k == "zar" and not rt_quiet():
 		show_toast(tr("WAIT_BOARD"), 0.8)
 		return
 	booster_mode = ""
@@ -4269,26 +4661,23 @@ func _use_booster(k: String, c: Vector2i) -> void:
 	_refresh_booster_slots()
 	busy = not rt_on
 	stop_hint()
+	rt_jobs += 1
 	match k:
-		"asa":
-			_fx_ring(c, 0.8)
-			_shake(6.0)
+		"cekic":
+			rt_lock_cell(c, 0.45)
+			await _fx_hammer(c)
+			_fx_ring(c, 0.9)
+			_shake(8.0)
 			hit_cell(c)
-		"isin":
-			_fx_puf_beam(c)
-			await _wait(0.25)
-			_fx_ring(c, 2.5)
-			_shake(12.0)
-			_hit_area(c, 2)
-		"ok":
-			_fx_rocket(c, true)
-			_fx_rocket(c, false)
-			hit_cell(c)
-			_hit_line(c, true)
-			_hit_line(c, false)
-		"ruzgar":
+		"zipkin":
+			await _fx_harpoon(c.y)
+		"capa":
+			await _fx_anchor(c.x)
+		"zar":
 			rt_on = false
+			await _fx_dice()
 			await shuffle_board(true)
+	rt_jobs -= 1
 	if not test_mode and not game_over:
 		busy = false
 		if not rt_on:

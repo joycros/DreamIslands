@@ -15,8 +15,8 @@ const LIFE_SECONDS := 1800
 const BOOSTER_UNLOCK := 8
 const BOOSTER_KEYS := ["globe", "bomb", "rocket"]
 ## Oyun içi güçlendiriciler ve açıldıkları bölüm.
-const GAME_BOOSTERS := ["asa", "isin", "ok", "ruzgar"]
-const GAME_BOOSTER_LEVEL := {"asa": 12, "isin": 15, "ok": 17, "ruzgar": 19}
+const GAME_BOOSTERS := ["cekic", "zipkin", "capa", "zar"]
+const GAME_BOOSTER_LEVEL := {"cekic": 12, "zipkin": 15, "capa": 17, "zar": 19}
 ## Ekonomi (altın).
 const START_COINS := 1000
 const WIN_COINS := [20, 35, 50]
@@ -36,7 +36,7 @@ var start_boosters: Array = []
 var open_level_popup := 0
 
 var coins := START_COINS
-var game_boosters := {"asa": 0, "isin": 0, "ok": 0, "ruzgar": 0}
+var game_boosters := {"cekic": 0, "zipkin": 0, "capa": 0, "zar": 0}
 ## Bölüm başına en iyi yıldız ("3": 2 gibi).
 var stars := {}
 ## Görülen tanıtım/öğretici ekranları.

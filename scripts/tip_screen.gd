@@ -12,7 +12,7 @@ const TIPS := [
 	{"kind": "make", "title": "TIP_4", "gem": 4, "cells": [[0, 0], [1, 0], [2, 0], [3, 0]], "result": "res://assets/specials/roket.png", "name": "TIP_ROCKET"},
 	{"kind": "rocket_dir", "text": "TIP_ROCKET_DIR"},
 	{"kind": "make", "title": "TIP_LT", "gem": 1, "cells": [[0, 0], [0, 1], [0, 2], [1, 2], [2, 2]], "result": "res://assets/specials/bomba.png", "name": "TIP_BOMB"},
-	{"kind": "make", "title": "TIP_SQUARE", "gem": 2, "cells": [[0, 0], [1, 0], [0, 1], [1, 1]], "result": "res://assets/specials/pervaneli_fener.png", "name": "TIP_FIREFLY"},
+	{"kind": "make", "title": "TIP_SQUARE", "gem": 2, "cells": [[0, 0], [1, 0], [0, 1], [1, 1]], "result": "res://assets/specials/ucan_top.png", "name": "TIP_FIREFLY"},
 	{"kind": "make", "title": "TIP_5", "gem": 1, "cells": [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]], "result": "res://assets/specials/kure.png", "name": "TIP_GLOBE"},
 	{"kind": "combo", "title": "TIP_COMBO", "a": "res://assets/specials/roket.png", "b": "res://assets/specials/bomba.png", "name": "TIP_COMBO_TEXT"},
 	{"kind": "combo", "title": "TIP_COMBO", "a": "res://assets/specials/kure.png", "b": "res://assets/specials/kure.png", "name": "TIP_GLOBE_GLOBE"},

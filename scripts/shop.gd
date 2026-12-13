@@ -3,10 +3,10 @@ extends RefCounted
 ## Altınla satın alma pencereleri: güçlendiriciler, can doldurma. Gerçek parayla altın paketi Play Store aşamasında.
 
 const GB_TEX := {
-	"asa": "res://assets/ui/gc_asa.png",
-	"isin": "res://assets/ui/gc_isin.png",
-	"ok": "res://assets/ui/gc_ok.png",
-	"ruzgar": "res://assets/ui/gc_ruzgar.png",
+	"cekic": "res://assets/ui/gc_cekic.png",
+	"zipkin": "res://assets/ui/gc_zipkin.png",
+	"capa": "res://assets/ui/gc_capa.png",
+	"zar": "res://assets/ui/gc_zar.png",
 	"globe": "res://assets/specials/kure.png",
 	"bomb": "res://assets/specials/bomba.png",
 	"rocket": "res://assets/specials/roket.png",

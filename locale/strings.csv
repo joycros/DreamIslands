@@ -52,24 +52,24 @@ SLOT_LEVEL,B%d,L%d
 LANGUAGE_TITLE,Dil,Language
 BTN_SKIP,Atla,Skip
 BTN_CLAIM,Al,Claim
-BNAME_ASA,Fener Asası,Lantern Staff
-BNAME_ISIN,Puf'un Işını,Puf's Beam
-BNAME_OK,Kâşif Okları,Explorer Arrows
-BNAME_RUZGAR,Rüya Rüzgârı,Dream Wind
+BNAME_CEKIC,Çekiç,Hammer
+BNAME_ZIPKIN,Zıpkın,Harpoon
+BNAME_CAPA,Çapa,Anchor
+BNAME_ZAR,Sihirli Zar,Magic Dice
 BNAME_GLOBE,Kâşif Küresi,Explorer Globe
 BNAME_BOMB,Bomba,Bomb
 BNAME_ROCKET,Roket,Rocket
-BDESC_ASA,Seçtiğin tek bir taşı ya da engeli kırar.,Breaks any single piece or obstacle you pick.
-BDESC_ISIN,Seçtiğin yerin çevresindeki 5x5 alanı temizler.,Clears a 5x5 area around the spot you pick.
-BDESC_OK,Seçtiğin yerin hem satırını hem sütununu temizler.,Clears both the row and the column of the spot you pick.
-BDESC_RUZGAR,Tahtadaki bütün taşları karıştırır.,Shuffles all the pieces on the board.
+BDESC_CEKIC,Seçtiğin tek bir taşı ya da engeli kırar.,Breaks any single piece or obstacle you pick.
+BDESC_ZIPKIN,Seçtiğin yerin bütün satırını temizler.,Clears the whole row of the spot you pick.
+BDESC_CAPA,Seçtiğin yerin bütün sütununu temizler.,Clears the whole column of the spot you pick.
+BDESC_ZAR,Tahtadaki bütün taşları karıştırır.,Shuffles all the pieces on the board.
 BDESC_GLOBE,Bölüme tahtada bir Kâşif Küresiyle başla.,Start the level with an Explorer Globe on the board.
 BDESC_BOMB,Bölüme tahtada bir bombayla başla.,Start the level with a bomb on the board.
 BDESC_ROCKET,Bölüme tahtada bir roketle başla.,Start the level with a rocket on the board.
-GB_TUT_ASA,"Yeni güçlendirici: Fener Asası! Dokun, sonra kırmak istediğin taşı seç.","New booster: Lantern Staff! Tap it, then pick a piece to break."
-GB_TUT_ISIN,"Yeni güçlendirici: Puf'un Işını! Dokun, sonra bir yer seç: çevresi temizlenir.","New booster: Puf's Beam! Tap it, then pick a spot to clear around it."
-GB_TUT_OK,Yeni güçlendirici: Kâşif Okları! Seçtiğin yerin satırı ve sütunu temizlenir.,New booster: Explorer Arrows! Clears the row and column of a spot.
-GB_TUT_RUZGAR,Yeni güçlendirici: Rüya Rüzgârı! Dokununca bütün taşlar karışır.,New booster: Dream Wind! Tap it to shuffle every piece.
+GB_TUT_CEKIC,"Yeni güçlendirici: Çekiç! Dokun, sonra kırmak istediğin taşı seç.","New booster: Hammer! Tap it, then pick a piece to smash."
+GB_TUT_ZIPKIN,"Yeni güçlendirici: Zıpkın! Dokun, sonra bir taş seç: o satırın tamamı temizlenir.","New booster: Harpoon! Tap it, then pick a piece: its whole row is cleared."
+GB_TUT_CAPA,"Yeni güçlendirici: Çapa! Dokun, sonra bir taş seç: o sütunun tamamı temizlenir.","New booster: Anchor! Tap it, then pick a piece: its whole column is cleared."
+GB_TUT_ZAR,"Yeni güçlendirici: Sihirli Zar! Dokununca bütün taşlar karışır.","New booster: Magic Dice! Tap it to shuffle every piece."
 TUT_START_BOOSTERS,Artık bölüme güçlendiricilerle başlayabilirsin! Seçmek için dokun.,You can now start levels with boosters! Tap to pick.
 GIFT_TITLE,Hediye!,Gift!
 GOLD_LEVEL_DONE,%d altın topladın!,You collected %d coins!
@@ -97,7 +97,7 @@ TIP_LT,L YA DA T,L OR T
 TIP_SQUARE,KARE,SQUARE
 TIP_ROCKET,ROKET,ROCKET
 TIP_BOMB,BOMBA,BOMB
-TIP_FIREFLY,PERVANELİ FENER,PROPELLER LANTERN
+TIP_FIREFLY,UÇAN TOP,FLYING BALL
 TIP_GLOBE,KÂŞİF KÜRESİ,EXPLORER GLOBE
 TIP_ROCKET_DIR,Roketin yönü rastgele!,The rocket's direction is random!
 TIP_COMBO,BİRLEŞTİR,COMBINE
