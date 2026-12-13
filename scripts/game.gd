@@ -309,6 +309,37 @@ func _ready() -> void:
 				await _snap(fp.replace(".png", "_l8.png"))
 				get_tree().quit()
 				return
+			if a.begins_with("--rt-sim="):
+				var lv := int(a.substr(9))
+				Engine.time_scale = 2.5
+				Progress.seen["ob_box"] = true
+				Progress.seen["ob_shadow"] = true
+				Progress.seen["ob_jar"] = true
+				start_level(lv, false, false)
+				while busy or not rt_on:
+					await _wait(0.1)
+				var errs := 0
+				var t0 := Time.get_ticks_msec()
+				var acts_done := 0
+				while not game_over and Time.get_ticks_msec() - t0 < 90000:
+					await _wait(0.25)
+					if not rt_on:
+						continue
+					if rt_quiet():
+						errs += _verify_board()
+					var acts := best_actions(6)
+					for act in acts:
+						var ok: bool = rt_still(act["a"]) and (act["kind"] == "tap" or rt_still(act["b"]))
+						if ok:
+							if act["kind"] == "swap":
+								player_swap(act["a"], act["b"])
+							else:
+								player_tap(act["a"])
+							acts_done += 1
+							break
+				print("RTSIM seviye %d: bitti=%s kazandi=%s hamle_kaldi=%d eylem=%d hata=%d sure=%.1f" % [lv, game_over, _all_goals_done() or gold_level, moves_left, acts_done, errs, (Time.get_ticks_msec() - t0) / 1000.0])
+				get_tree().quit()
+				return
 			if a.begins_with("--anim-shot="):
 				var ap := a.substr(12)
 				start_level(3, false, false)
@@ -322,6 +353,34 @@ func _ready() -> void:
 				for i in 24:
 					await _wait(0.05)
 					await _snap(ap.replace(".png", "_%02d.png" % i))
+				get_tree().quit()
+				return
+			if a.begins_with("--fx2-shot="):
+				var xp2 := a.substr(11)
+				start_level(2, false, false)
+				while not rt_on:
+					await _wait(0.1)
+				for spc in [[Vector2i(4, 2), Sp.ROCKET_H], [Vector2i(2, 1), Sp.FIREFLY], [Vector2i(6, 1), Sp.BOMB]]:
+					var cc: Vector2i = spc[0]
+					special[cc.x][cc.y] = spc[1]
+					color[cc.x][cc.y] = -1
+					_style_piece(piece_node[cc.x][cc.y], -1, spc[1])
+				await _wait(0.5)
+				player_tap(Vector2i(4, 2))
+				await _wait(0.08)
+				await _snap(xp2.replace(".png", "_r1.png"))
+				await _wait(1.2)
+				player_tap(_find_sp(Sp.FIREFLY))
+				await _wait(0.3)
+				await _snap(xp2.replace(".png", "_f1.png"))
+				await _wait(0.15)
+				await _snap(xp2.replace(".png", "_f2.png"))
+				await _wait(1.2)
+				player_tap(_find_sp(Sp.BOMB))
+				await _wait(0.22)
+				await _snap(xp2.replace(".png", "_b1.png"))
+				await _wait(0.06)
+				await _snap(xp2.replace(".png", "_b2.png"))
 				get_tree().quit()
 				return
 			if a.begins_with("--fx-shot="):
@@ -608,6 +667,7 @@ func start_level(n: int, with_tutorial := true, with_tip := true) -> void:
 			Progress.mark_seen("ob_" + ob)
 			await ObstacleIntro.show_for(top_layer, ob).closed
 	busy = false
+	rt_start()
 	if not tut_steps.is_empty() and not test_mode:
 		next_tutorial_step()
 	elif not test_mode and level.has("intro"):
@@ -1057,6 +1117,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _handle_tap(c: Vector2i) -> void:
+	if rt_on and not game_over and booster_mode == "":
+		if not is_cell(c) or not rt_still(c) or not is_movable(c):
+			clear_selection()
+			return
 	if busy and not game_over and booster_mode == "" and is_cell(c) and is_active_sp(special[c.x][c.y]):
 		player_tap(c)
 		return
@@ -1109,6 +1173,11 @@ func clear_selection() -> void:
 # ================================================================ hamleler
 
 func player_swap(a: Vector2i, b: Vector2i) -> void:
+	if rt_on and not game_over:
+		if moves_left <= 0 or (tut_waiting and not _tut_allows_swap(a, b)):
+			return
+		rt_swap(a, b)
+		return
 	if busy and not game_over and not test_mode and booster_mode == "" and is_cell(a) and is_cell(b):
 		_queue_action({"kind": "swap", "a": a, "b": b, "na": piece_node[a.x][a.y], "nb": piece_node[b.x][b.y]})
 		return
@@ -1120,6 +1189,11 @@ func player_swap(a: Vector2i, b: Vector2i) -> void:
 
 
 func player_tap(c: Vector2i) -> void:
+	if rt_on and not game_over:
+		if moves_left <= 0 or not is_cell(c) or (tut_waiting and not _tut_allows_tap(c)):
+			return
+		rt_tap(c)
+		return
 	if busy and not game_over and not test_mode:
 		_queue_action({"kind": "tap", "a": c, "na": piece_node[c.x][c.y]})
 		return
@@ -1319,6 +1393,8 @@ func clear_groups(groups: Array, preferred: Array, combo: int) -> void:
 				place = _central_cell(cells)
 			if place != INVALID:
 				new_specials.append([place, g["sp"]])
+		if place != INVALID:
+			rt_lock_cell(place, CLEAR_TIME + 0.1)
 		for c in cells:
 			if chain[c.x][c.y]:
 				break_chain(c)
@@ -1381,9 +1457,7 @@ func clear_piece(c: Vector2i, combo := 1, merge_to := INVALID) -> void:
 			var at := cell_pos(c)
 			var tex := tex_tiles[col]
 			var tc: Color = TILE_COLORS[col]
-			get_tree().create_timer(CLEAR_TIME * 0.4).timeout.connect(func():
-				spawn_burst(at, tc, 8)
-				_fx_fragments(at, tex, tc))
+			_fx_fragments(at, tex, tc)
 	color[c.x][c.y] = -1
 	special[c.x][c.y] = Sp.NONE
 	piece_node[c.x][c.y] = null
@@ -1568,7 +1642,7 @@ func _activate(a: Dictionary) -> void:
 			return
 		"big_bomb":
 			await _bomb_charge(c, 1.6)
-			_fx_ring(c, 3.5)
+			_fx_bomb(c, 3.5)
 			await _hit_area_wave(c, 3)
 			await _wait(0.25)
 			return
@@ -1602,7 +1676,7 @@ func _activate(a: Dictionary) -> void:
 			await _wait(0.12)
 		Sp.BOMB:
 			await _bomb_charge(c)
-			_fx_ring(c, 2.5)
+			_fx_bomb(c, 2.5)
 			await _hit_area_wave(c, 2)
 			await _wait(0.18)
 		Sp.FIREFLY:
@@ -1757,24 +1831,92 @@ func _firefly_targets(n: int) -> Array:
 	return res
 
 
+## Ateşböceği: önce yerinde zıplar, sonra kanat çırparak kavisli bir yolla hedefe uçar,
+## arkasında ışıltılar bırakır; hedefe çarpınca küçük bir patlama.
 func _fly_firefly(from: Vector2i, to: Vector2i, carry: int) -> void:
+	if fast_mode:
+		if carry != Sp.NONE:
+			activation_queue.append({"cell": to, "sp": carry})
+		else:
+			hit_cell(to)
+		return
 	var s := Sprite2D.new()
 	s.texture = tex_sp[Sp.FIREFLY]
-	s.scale = base_scale()
-	s.z_index = 5
+	var b := base_scale() * 1.45
+	s.scale = b
+	s.z_index = 9
 	fx_root.add_child(s)
 	var p0 := cell_pos(from)
 	var p2 := cell_pos(to)
-	var p1 := (p0 + p2) * 0.5 + Vector2(randf_range(-200, 200), -260)
-	var dur := 0.12 if fast_mode else 0.42
+	s.position = p0
+	var side := 1.0 if randf() < 0.5 else -1.0
+	var mid := (p0 + p2) * 0.5
+	var perp := (p2 - p0).orthogonal().normalized() * side
+	var p1 := mid + perp * maxf(CELL * 1.5, p0.distance_to(p2) * 0.45) + Vector2(0, -CELL * 1.2)
+	var glow := Sprite2D.new()
+	glow.texture = tex_fx["glow"]
+	glow.modulate = Color(1.0, 0.9, 0.4, 0.7)
+	glow.scale = Vector2.ONE * CELL * 1.3 / 128.0
+	glow.show_behind_parent = true
+	s.add_child(glow)
+	glow.scale /= b.x
+	# Kalkış: yerinde zıplama
+	var hop := s.create_tween()
+	hop.tween_property(s, "position:y", p0.y - CELL * 0.35, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	hop.parallel().tween_property(s, "scale", b * 1.2, 0.12)
+	await hop.finished
+	var dur := 0.38 + p0.distance_to(p2) / (CELL * 30.0)
+	var start := s.position
+	var last_spark := [0.0]
 	var tw := s.create_tween()
-	tw.tween_method(func(t: float): s.position = p0.lerp(p1, t).lerp(p1.lerp(p2, t), t), 0.0, 1.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_callback(s.queue_free)
+	tw.tween_method(func(t: float):
+		if not is_instance_valid(s):
+			return
+		var q := start.lerp(p1, t).lerp(p1.lerp(p2, t), t)
+		var dirv := q - s.position
+		s.position = q
+		if dirv.length() > 0.5:
+			s.rotation = clampf(dirv.x * 0.02, -0.45, 0.45)
+		var flap := absf(sin(t * 40.0))
+		s.scale = Vector2(b.x * 1.2 * (0.75 + 0.25 * flap), b.y * 1.2)
+		if t - last_spark[0] > 0.06:
+			last_spark[0] = t
+			_spark_at(q, Color(1.0, 0.9, 0.45)), 0.0, 1.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await tw.finished
+	if is_instance_valid(s):
+		var out := s.create_tween().set_parallel()
+		out.tween_property(s, "scale", b * 1.6, 0.1)
+		out.tween_property(s, "modulate:a", 0.0, 0.1)
+		out.chain().tween_callback(s.queue_free)
+	_flash(p2, Color(1, 0.9, 0.5), 1.4)
 	if carry != Sp.NONE:
 		activation_queue.append({"cell": to, "sp": carry})
 	else:
 		hit_cell(to)
+
+
+func _find_sp(sp: int) -> Vector2i:
+	for x in COLS:
+		for y in ROWS:
+			if special[x][y] == sp:
+				return Vector2i(x, y)
+	return INVALID
+
+
+## Küçük sönen ışıltı (iz için).
+func _spark_at(at: Vector2, col: Color) -> void:
+	var sp := Sprite2D.new()
+	sp.texture = tex_fx["spark"]
+	sp.position = at + Vector2(randf_range(-8, 8), randf_range(-8, 8))
+	sp.modulate = col
+	var k := CELL * randf_range(0.18, 0.3) / 128.0
+	sp.scale = Vector2(k, k)
+	sp.z_index = 8
+	fx_root.add_child(sp)
+	var tw := sp.create_tween().set_parallel()
+	tw.tween_property(sp, "scale", Vector2.ZERO, 0.35)
+	tw.tween_property(sp, "position:y", sp.position.y + CELL * 0.3, 0.35)
+	tw.chain().tween_callback(sp.queue_free)
 
 
 func _lantern_convert(c: Vector2i, into: int) -> void:
@@ -1846,6 +1988,326 @@ func _combo(a: Vector2i, b: Vector2i) -> void:
 			if other == Sp.ROCKET_V:
 				into = Sp.ROCKET_H
 			activation_queue.append({"cell": b, "sp": Sp.NONE, "kind": "lantern_convert", "into": into})
+
+
+# ================================================================ gerçek zamanlı motor
+# Oyuncu oynarken tahta sürekli işler: taşlar kendi hızlarıyla düşer, patlamalar kendi zamanında
+# ilerler. Sakin (duran, kilitsiz) taşlarla her an yeni hamle yapılabilir. Test/bot eski sıralı yolu kullanır.
+
+const RT_G := 52.0        # düşme ivmesi (kare/sn²)
+const RT_VMAX := 16.0     # en yüksek düşme hızı (kare/sn)
+const RT_V0 := 2.5        # düşmeye başlarken hız
+
+var rt_on := false
+var rt_time := 0.0
+var rt_lock := []          # kare -> bu zamana kadar kilitli (patlıyor, yer değiştiriyor)
+var rt_moving := {}        # düğüm -> {"c": hedef kare, "v": hız}
+var rt_jobs := 0           # süren patlama/uçuş işleri
+var rt_dirty := false      # eşleşme kontrolü gerekli
+var rt_was_active := false
+var rt_combo := 0
+
+
+func rt_start() -> void:
+	rt_lock = _grid(0.0)
+	rt_moving.clear()
+	rt_jobs = 0
+	rt_time = 0.0
+	rt_dirty = true
+	rt_was_active = false
+	rt_combo = 0
+	busy = false
+	rt_on = not test_mode
+
+
+func rt_lock_cell(c: Vector2i, t: float) -> void:
+	if rt_on and in_bounds(c):
+		rt_lock[c.x][c.y] = maxf(rt_lock[c.x][c.y], rt_time + t)
+
+
+func rt_locked(c: Vector2i) -> bool:
+	return rt_on and in_bounds(c) and rt_lock[c.x][c.y] > rt_time
+
+
+## Kare sakin mi: taş duruyor, kilit yok.
+func rt_still(c: Vector2i) -> bool:
+	if not rt_on:
+		return true
+	if rt_locked(c):
+		return false
+	var n = piece_node[c.x][c.y]
+	return n == null or not rt_moving.has(n)
+
+
+func rt_quiet() -> bool:
+	if not rt_moving.is_empty() or rt_jobs > 0 or not activation_queue.is_empty() or rt_dirty:
+		return false
+	for x in COLS:
+		for y in ROWS:
+			if rt_lock[x][y] > rt_time:
+				return false
+			if is_empty_slot(Vector2i(x, y)) and _could_fill(Vector2i(x, y)):
+				return false
+	return true
+
+
+func _rt_tick(delta: float) -> void:
+	rt_time += delta
+	# 1) Patlama kuyruğu: her biri kendi başına ilerler.
+	while not activation_queue.is_empty():
+		var a: Dictionary = activation_queue.pop_front()
+		_rt_job(_activate.bind(a))
+	# 2) Düşme mantığı (boşluklar dolar), 3) taşların hareketi.
+	_rt_gravity()
+	_rt_move(delta)
+	# 4) Duran taşlarda eşleşme.
+	if rt_dirty:
+		rt_dirty = false
+		_rt_match([])
+	# 5) Her şey durulunca: bitiş, kilitlenme, ipucu.
+	var quiet := rt_quiet()
+	if quiet and rt_was_active:
+		rt_was_active = false
+		_rt_on_quiet()
+	elif not quiet:
+		rt_was_active = true
+
+
+func _rt_job(f: Callable) -> void:
+	rt_jobs += 1
+	await f.call()
+	rt_jobs -= 1
+	rt_dirty = true
+
+
+func _rt_gravity() -> void:
+	var changed := true
+	var guard := 0
+	while changed and guard < 30:
+		changed = false
+		guard += 1
+		for y in range(ROWS - 1, -1, -1):
+			for x in COLS:
+				var c := Vector2i(x, y)
+				if not is_empty_slot(c) or rt_locked(c):
+					continue
+				var up := Vector2i(x, y - 1)
+				if is_movable(up) and not rt_locked(up):
+					_rt_fall(up, c)
+					changed = true
+					continue
+				if _column_fed(c):
+					continue
+				for dx in [-1, 1]:
+					var side := Vector2i(x + dx, y)
+					if not is_cell(side) or box[side.x][side.y] > 0:
+						continue
+					var src := Vector2i(x + dx, y - 1)
+					if is_movable(src) and rt_still(src) and rt_still(side):
+						_rt_fall(src, c)
+						changed = true
+						break
+		for x in COLS:
+			for sy in spawner_y[x]:
+				var s_ := Vector2i(x, sy)
+				if not is_empty_slot(s_) or rt_locked(s_):
+					continue
+				color[x][sy] = palette.pick_random()
+				special[x][sy] = Sp.NONE
+				if gold_level and randf() < 0.14:
+					color[x][sy] = -1
+					special[x][sy] = Sp.GOLD
+				var start := cell_pos(s_) - Vector2(0, CELL)
+				if sy > 0:
+					var pn := _make_piece_node(s_, cell_pos(s_))
+					pn.scale = Vector2.ZERO
+					pn.create_tween().tween_property(pn, "scale", base_scale(), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+					piece_node[x][sy] = pn
+					rt_lock_cell(s_, 0.16)
+					changed = true
+					continue
+				# Aynı sütunda yukarıdan gelen taşın arkasından, araya boşluk bırakmadan.
+				var below = piece_node[x][sy + 1] if sy + 1 < ROWS else null
+				if below != null and rt_moving.has(below):
+					start.y = minf(start.y, below.position.y - CELL)
+				var n := _make_piece_node(s_, start)
+				piece_node[x][sy] = n
+				rt_moving[n] = {"c": s_, "v": RT_V0}
+				changed = true
+
+
+func _rt_fall(from: Vector2i, to: Vector2i) -> void:
+	var n = piece_node[from.x][from.y]
+	_move_piece(from, to)
+	if n == null:
+		return
+	if rt_moving.has(n):
+		rt_moving[n]["c"] = to
+	else:
+		rt_moving[n] = {"c": to, "v": RT_V0}
+		n.scale = base_scale()
+
+
+func _rt_move(delta: float) -> void:
+	var landed := []
+	for n in rt_moving.keys():
+		var d: Dictionary = rt_moving[n]
+		var c: Vector2i = d["c"]
+		if not is_instance_valid(n) or not in_bounds(c) or piece_node[c.x][c.y] != n:
+			rt_moving.erase(n)
+			continue
+		var target := cell_pos(c)
+		var v: float = minf(d["v"] + RT_G * delta, RT_VMAX)
+		d["v"] = v
+		var step: float = v * CELL * delta
+		var to: Vector2 = target - n.position
+		if to.length() <= step:
+			n.position = target
+			# Altı boşsa ve dolacaksa düşmeye devam eder (hız korunur).
+			var below := c + Vector2i(0, 1)
+			if is_empty_slot(below) and not rt_locked(below) and not chain[c.x][c.y]:
+				continue
+			landed.append([n, v])
+			rt_moving.erase(n)
+		else:
+			n.position += to.normalized() * step
+	for l in landed:
+		var n: Sprite2D = l[0]
+		var b := base_scale()
+		var k := clampf(l[1] / RT_VMAX, 0.3, 1.0)
+		var tw := n.create_tween()
+		tw.tween_property(n, "scale", Vector2(b.x * (1.0 + 0.16 * k), b.y * (1.0 - 0.2 * k)), 0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(n, "scale", Vector2(b.x * 0.97, b.y * 1.05), 0.08)
+		tw.tween_property(n, "scale", b, 0.08)
+	if not landed.is_empty():
+		rt_dirty = true
+
+
+## Duran taşlardaki eşleşmeleri temizler (hareket eden ya da kilitli taş içeren grup beklenir).
+func _rt_match(preferred: Array) -> bool:
+	var groups := find_groups()
+	var ok := []
+	for g in groups:
+		var still := true
+		for c in g["cells"]:
+			if not rt_still(c):
+				still = false
+				break
+		if still:
+			ok.append(g)
+	if ok.is_empty():
+		return false
+	rt_combo += 1
+	for g in ok:
+		for c in g["cells"]:
+			rt_lock_cell(c, CLEAR_TIME + 0.02)
+	_rt_job(clear_groups.bind(ok, preferred, rt_combo))
+	return true
+
+
+## Oyuncu hamlesi (gerçek zamanlı): iki sakin taş yer değiştirir.
+func rt_swap(a: Vector2i, b: Vector2i) -> void:
+	if not (rt_still(a) and rt_still(b)) or not is_movable(a) or not is_movable(b):
+		return
+	stop_hint()
+	reset_idle()
+	rt_combo = 0
+	var spa: int = special[a.x][a.y] if is_active_sp(special[a.x][a.y]) else Sp.NONE
+	var spb: int = special[b.x][b.y] if is_active_sp(special[b.x][b.y]) else Sp.NONE
+	rt_lock_cell(a, SWAP_TIME + 0.05)
+	rt_lock_cell(b, SWAP_TIME + 0.05)
+	rt_jobs += 1
+	if spa != Sp.NONE and spb != Sp.NONE:
+		_hide_tutorial_overlay()
+		moves_left -= 1
+		update_hud()
+		await _combo(a, b)
+		rt_jobs -= 1
+		rt_was_active = true
+		return
+	_swap_data(a, b)
+	var valid := spa != Sp.NONE or spb != Sp.NONE
+	if not valid:
+		for g in find_groups():
+			if a in g["cells"] or b in g["cells"]:
+				valid = true
+				break
+	if not valid:
+		# Geçersiz: taşlar gidip geri döner, hamle sayılmaz.
+		_swap_data(a, b)
+		var na = piece_node[a.x][a.y]
+		var nb = piece_node[b.x][b.y]
+		var tw := create_tween().set_parallel()
+		if na:
+			tw.tween_property(na, "position", cell_pos(b), SWAP_TIME * 0.8).set_trans(Tween.TRANS_SINE)
+		if nb:
+			tw.tween_property(nb, "position", cell_pos(a), SWAP_TIME * 0.8).set_trans(Tween.TRANS_SINE)
+		tw.chain()
+		if na:
+			tw.tween_property(na, "position", cell_pos(a), SWAP_TIME * 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		if nb:
+			tw.tween_property(nb, "position", cell_pos(b), SWAP_TIME * 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		rt_lock_cell(a, SWAP_TIME * 1.6 + 0.05)
+		rt_lock_cell(b, SWAP_TIME * 1.6 + 0.05)
+		await tw.finished
+		rt_jobs -= 1
+		return
+	_hide_tutorial_overlay()
+	moves_left -= 1
+	update_hud()
+	await _animate_swap(a, b)
+	rt_lock[a.x][a.y] = 0.0
+	rt_lock[b.x][b.y] = 0.0
+	if spa != Sp.NONE or spb != Sp.NONE:
+		var sp_cell := b if spa != Sp.NONE else a
+		var other := a if spa != Sp.NONE else b
+		var extra := {}
+		if special[sp_cell.x][sp_cell.y] == Sp.LANTERN:
+			extra["color"] = color[other.x][other.y]
+		_trigger_special(sp_cell, extra)
+	else:
+		_rt_match([a, b])
+	rt_jobs -= 1
+	rt_was_active = true
+
+
+func rt_tap(c: Vector2i) -> void:
+	if not rt_still(c) or not is_active_sp(special[c.x][c.y]):
+		return
+	stop_hint()
+	reset_idle()
+	rt_combo = 0
+	_hide_tutorial_overlay()
+	moves_left -= 1
+	update_hud()
+	_trigger_special(c, {})
+	rt_was_active = true
+
+
+## Tahta durulunca: bitiş kontrolü, kilitlenme koruması, öğretici.
+func _rt_on_quiet() -> void:
+	if rt_combo >= 3:
+		show_toast(tr(["COMBO_1", "COMBO_2", "COMBO_3"][mini(rt_combo - 3, 2)]))
+	rt_combo = 0
+	if game_over:
+		return
+	if _all_goals_done() or moves_left <= 0:
+		rt_on = false
+		busy = true
+		await _after_turn()
+		return
+	if best_actions(1).is_empty():
+		rt_on = false
+		busy = true
+		await settle([])
+		busy = false
+		rt_on = true
+	reset_idle()
+	if test_mode:
+		integrity_errors += _verify_board()
+	if tut_waiting:
+		tut_waiting = false
+		next_tutorial_step()
 
 
 # ================================================================ düşme
@@ -2267,12 +2729,14 @@ func _fly_star(from: Vector2, to: Vector2) -> void:
 # ================================================================ ipucu
 
 func _process(delta: float) -> void:
+	if rt_on and not game_over:
+		_rt_tick(delta)
 	if star_fill and not star_nodes.is_empty():
 		var target := float(gold_got if gold_level else score)
 		if absf(shown_score - target) > 0.5:
 			shown_score = lerpf(shown_score, target, minf(1.0, delta * 6.0))
 			_draw_star_bar()
-	if busy or game_over or press_cell != INVALID or test_mode or tut_waiting:
+	if busy or game_over or press_cell != INVALID or test_mode or tut_waiting or (rt_on and not rt_quiet()):
 		return
 	idle_time += delta
 	if idle_time > HINT_DELAY and hint_nodes.is_empty():
@@ -2479,7 +2943,7 @@ func spawn_burst(at: Vector2, col: Color, amount := 12) -> void:
 
 ## Taş kırılınca kendi renginde iri parçalar fırlar ve yerçekimiyle düşer (tahtanın dışına da taşar).
 func _fx_fragments(at: Vector2, tex: Texture2D, col: Color) -> void:
-	for i in 5:
+	for i in 4:
 		var s_ := Sprite2D.new()
 		if i < 2:
 			s_.texture = tex
@@ -2499,7 +2963,7 @@ func _fx_fragments(at: Vector2, tex: Texture2D, col: Color) -> void:
 		s_.z_index = 6
 		fx_root.add_child(s_)
 		var ang := randf_range(-PI * 0.92, -PI * 0.08)
-		_fly_gravity(s_, Vector2(cos(ang), sin(ang)) * randf_range(CELL * 1.6, CELL * 3.4), 0.75)
+		_fly_gravity(s_, Vector2(cos(ang), sin(ang)) * randf_range(CELL * 1.6, CELL * 3.4), 0.75, CLEAR_TIME * 0.4)
 
 
 ## Kısa parlama (yumuşak ışık topu).
@@ -2622,11 +3086,15 @@ func _fx_chunks(at: Vector2, _cols: Array) -> void:
 
 
 ## Yerçekimiyle uçan parça: önce fırlar, sonra düşer ve söner.
-func _fly_gravity(s: Node2D, v: Vector2, life: float) -> void:
+func _fly_gravity(s: Node2D, v: Vector2, life: float, delay := 0.0) -> void:
 	var start := s.position
 	var spin := randf_range(-8.0, 8.0)
 	var g := CELL * 14.0
 	var tw := s.create_tween()
+	if delay > 0.0:
+		s.visible = false
+		tw.tween_interval(delay)
+		tw.tween_callback(func(): s.visible = true)
 	tw.tween_method(func(t: float):
 		if not is_instance_valid(s):
 			return
@@ -2636,42 +3104,99 @@ func _fly_gravity(s: Node2D, v: Vector2, life: float) -> void:
 	tw.tween_callback(s.queue_free)
 
 
+## Roket ikiye ayrılır: iki yarı zıt yönlere uçar, arkalarında incelerek sönen alevli iz bırakır.
+## Hız, karelerin kırılma hızıyla aynı (kare başına 0.03 sn).
 func _fx_rocket(c: Vector2i, horiz: bool) -> void:
 	if fast_mode:
 		return
+	var tex: Texture2D = tex_sp[Sp.ROCKET_H]
+	var w := float(tex.get_width())
+	var h := float(tex.get_height())
+	var origin := cell_pos(c)
+	var n := COLS if horiz else ROWS
+	var dist := CELL * (n + 2)
+	var dur := 0.03 * (n + 2)
+	_flash(origin, Color(1.0, 0.85, 0.5), 1.6)
 	for dir in [-1, 1]:
-		var s := Sprite2D.new()
-		s.texture = tex_sp[Sp.ROCKET_H]
-		s.scale = base_scale()
-		s.position = cell_pos(c)
 		var v := Vector2(dir, 0) if horiz else Vector2(0, dir)
-		s.rotation = v.angle()
-		s.z_index = 5
-		fx_root.add_child(s)
-		var trail := Sprite2D.new()
-		trail.texture = tex_fx["streak"]
-		trail.modulate = Color(1.0, 0.85, 0.45, 0.9)
-		trail.scale = Vector2(CELL * 3.0 / 256.0, CELL * 0.9 / 64.0) / s.scale
-		trail.position = Vector2(-CELL * 1.4, 0) / s.scale.x
-		trail.show_behind_parent = true
-		s.add_child(trail)
-		var sp := CPUParticles2D.new()
+		var half := Sprite2D.new()
+		half.texture = tex
+		half.region_enabled = true
+		half.region_rect = Rect2(0, 0, w * 0.5, h) if dir < 0 else Rect2(w * 0.5, 0, w * 0.5, h)
+		half.scale = base_scale() * 1.15
+		half.rotation = 0.0 if horiz else PI * 0.5
+		half.position = origin + v * CELL * 0.22
+		half.z_index = 8
+		fx_root.add_child(half)
+		var trail := Line2D.new()
+		trail.width = CELL * 0.42
+		var curve := Curve.new()
+		curve.add_point(Vector2(0, 0.0))
+		curve.add_point(Vector2(1, 1.0))
+		trail.width_curve = curve
+		var grad := Gradient.new()
+		grad.set_color(0, Color(1.0, 0.3, 0.05, 0.0))
+		grad.set_color(1, Color(1.0, 0.98, 0.8, 1.0))
+		grad.add_point(0.45, Color(1.0, 0.5, 0.1, 0.8))
+		grad.add_point(0.8, Color(1.0, 0.8, 0.3, 0.95))
+		trail.gradient = grad
+		trail.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		trail.end_cap_mode = Line2D.LINE_CAP_ROUND
+		trail.points = PackedVector2Array([origin, origin])
+		trail.z_index = 7
+		fx_root.add_child(trail)
+		var p0 := half.position
+		var tw := half.create_tween()
+		tw.tween_method(func(t: float):
+			if not is_instance_valid(half):
+				return
+			var pos := p0 + v * dist * t
+			half.position = pos
+			var tail := pos - v * minf(dist * t, CELL * 4.0)
+			trail.points = PackedVector2Array([tail, pos]), 0.0, 1.0, dur)
+		tw.tween_callback(half.queue_free)
+		var tt := trail.create_tween()
+		tt.tween_interval(dur * 0.85)
+		tt.tween_property(trail, "modulate:a", 0.0, 0.2)
+		tt.tween_callback(trail.queue_free)
+
+
+## Bomba: beyaz parlama, genişleyen şok halkası, ekran sarsıntısı ve saçılan kıvılcımlar.
+func _fx_bomb(c: Vector2i, radius_cells: float) -> void:
+	if fast_mode:
+		return
+	var at := cell_pos(c)
+	_flash(at, Color(1, 0.95, 0.75), radius_cells * 2.6)
+	for i in 2:
+		var r := Sprite2D.new()
+		r.texture = tex_fx["ring"]
+		r.position = at
+		r.scale = Vector2(0.15, 0.15)
+		r.modulate = Color(1, 0.9, 0.55) if i == 0 else Color(1, 1, 1, 0.8)
+		r.z_index = 7
+		fx_root.add_child(r)
+		var target := CELL * radius_cells * 2.4 / 128.0 * (1.0 if i == 0 else 0.7)
+		var tw := r.create_tween().set_parallel()
+		tw.tween_interval(0.06 * i)
+		tw.tween_property(r, "scale", Vector2(target, target), 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(r, "modulate:a", 0.0, 0.34).set_ease(Tween.EASE_IN)
+		tw.chain().tween_callback(r.queue_free)
+	for i in 10:
+		var sp := Sprite2D.new()
 		sp.texture = tex_fx["spark"]
-		sp.amount = 18
-		sp.lifetime = 0.35
-		sp.local_coords = false
-		sp.spread = 40
-		sp.direction = Vector2(-1, 0)
-		sp.initial_velocity_min = 60
-		sp.initial_velocity_max = 160
-		sp.scale_amount_min = 0.12 / s.scale.x
-		sp.scale_amount_max = 0.22 / s.scale.x
-		sp.color = Color(1, 0.85, 0.4)
-		s.add_child(sp)
-		var tw := s.create_tween()
-		tw.tween_property(s, "position", s.position + v * CELL * 9, 0.38).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_callback(s.queue_free)
-	_shake(4.0)
+		sp.position = at
+		sp.modulate = Color(1, 0.85, 0.4)
+		var k := CELL * randf_range(0.25, 0.45) / 128.0
+		sp.scale = Vector2(k, k)
+		sp.z_index = 8
+		fx_root.add_child(sp)
+		var ang := TAU * i / 10.0 + randf_range(-0.2, 0.2)
+		var tw2 := sp.create_tween().set_parallel()
+		tw2.tween_property(sp, "position", at + Vector2(cos(ang), sin(ang)) * CELL * radius_cells * randf_range(0.8, 1.2), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw2.tween_property(sp, "modulate:a", 0.0, 0.35).set_ease(Tween.EASE_IN)
+		tw2.tween_property(sp, "rotation", PI, 0.35)
+		tw2.chain().tween_callback(sp.queue_free)
+	_shake(5.0 + radius_cells * 3.0)
 
 
 func _fx_ring(c: Vector2i, radius_cells: float) -> void:
@@ -3288,11 +3813,14 @@ func _on_booster_slot(k: String) -> void:
 
 
 func _use_booster(k: String, c: Vector2i) -> void:
+	if rt_on and k == "ruzgar" and not rt_quiet():
+		show_toast(tr("WAIT_BOARD"), 0.8)
+		return
 	booster_mode = ""
 	Progress.game_boosters[k] = maxi(0, Progress.game_boosters.get(k, 0) - 1)
 	Progress.save_progress()
 	_refresh_booster_slots()
-	busy = true
+	busy = not rt_on
 	stop_hint()
 	match k:
 		"asa":
@@ -3312,7 +3840,15 @@ func _use_booster(k: String, c: Vector2i) -> void:
 			_hit_line(c, true)
 			_hit_line(c, false)
 		"ruzgar":
+			rt_on = false
 			await shuffle_board(true)
+	if not test_mode and not game_over:
+		busy = false
+		if not rt_on:
+			rt_on = true
+		rt_dirty = true
+		rt_was_active = true
+		return
 	await _wait(0.2)
 	await settle([])
 	await _after_turn()
@@ -3565,6 +4101,8 @@ func _offer_moves() -> void:
 			extra_buys += 1
 			moves_left += 5
 			game_over = false
+			busy = false
+			rt_on = not test_mode
 			update_hud()
 			p.close()
 		else:
