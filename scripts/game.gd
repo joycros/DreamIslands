@@ -13,7 +13,7 @@ const FALL_TICK := 0.06
 const HINT_DELAY := 5.0
 const BONUS_MAX := 12
 
-enum Sp { NONE, ROCKET_H, ROCKET_V, BOMB, FIREFLY, LANTERN, GOLD }
+enum Sp { NONE, ROCKET_H, ROCKET_V, BOMB, FIREFLY, LANTERN, GOLD, JAR }
 
 const COLOR_KEYS := ["yildiz", "kristal", "yaprak", "ay", "alev"]
 const TILE_COLORS := [Color("ffd23f"), Color("4fc3ff"), Color("6fd44a"), Color("b066ff"), Color("ff6a3d")]
@@ -165,6 +165,7 @@ func _ready() -> void:
 	tex_gold = load("res://assets/ui/altin.png")
 	tex_sp[Sp.GOLD] = tex_gold
 	tex_jar = load("res://assets/obstacles/kavanoz.png")
+	tex_sp[Sp.JAR] = tex_jar
 	fx_add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	for k in ["glow", "ring", "spark", "puff", "shard", "streak"]:
 		tex_fx[k] = load("res://assets/fx/%s.png" % k)
@@ -819,8 +820,8 @@ func start_level(n: int, with_tutorial := true, with_tip := true) -> void:
 					box[x][y] = "BCD".find(ch) + 1
 					obst[x][y] = "box"
 				"V":
-					box[x][y] = 1
-					obst[x][y] = "jar"
+					# Kavanoz: taş gibi düşer/kayar (sis üstünde de), yanında eşleşme ya da darbeyle kırılır.
+					special[x][y] = Sp.JAR
 				"G": special[x][y] = Sp.GOLD
 				"s": shadow[x][y] = 1
 				"S": shadow[x][y] = 2
@@ -1014,7 +1015,7 @@ func _obst_tex(c: Vector2i) -> Texture2D:
 
 ## Etkin özel taş mı (altın para patlamaz, sadece toplanır).
 func is_active_sp(sp: int) -> bool:
-	return sp != Sp.NONE and sp != Sp.GOLD
+	return sp != Sp.NONE and sp != Sp.GOLD and sp != Sp.JAR
 
 
 func _add_chain_node(c: Vector2i) -> void:
@@ -1294,6 +1295,8 @@ func best_actions(limit := 999) -> Array:
 							if is_cell(n) and box[n.x][n.y] > 0 and goals.get(obst[n.x][n.y], 0) > 0:
 								s += 3.0
 							elif is_cell(n) and special[n.x][n.y] == Sp.GOLD:
+								s += 3.0
+							elif is_cell(n) and special[n.x][n.y] == Sp.JAR and goals.get("jar", 0) > 0:
 								s += 3.0
 				_swap_data(a, b)
 				if not groups.is_empty():
@@ -1728,11 +1731,13 @@ func clear_groups(groups: Array, preferred: Array, combo: int) -> void:
 				var n: Vector2i = c + d
 				if is_cell(n) and box[n.x][n.y] > 0:
 					hit_boxes[n] = true
-				elif is_cell(n) and special[n.x][n.y] == Sp.GOLD:
+				elif is_cell(n) and (special[n.x][n.y] == Sp.GOLD or special[n.x][n.y] == Sp.JAR):
 					hit_boxes[n] = true
 	for bc in hit_boxes.keys():
 		if special[bc.x][bc.y] == Sp.GOLD:
 			collect_gold(bc)
+		elif special[bc.x][bc.y] == Sp.JAR:
+			break_jar(bc)
 		else:
 			damage_box(bc)
 	await _wait(CLEAR_TIME)
@@ -1882,6 +1887,26 @@ func collect_gold(c: Vector2i) -> void:
 		tw.tween_callback(n.queue_free)
 
 
+## Kavanoz (düşen engel): yanında eşleşme ya da darbe olunca cam kırıklarıyla kırılır.
+func break_jar(c: Vector2i) -> void:
+	if special[c.x][c.y] != Sp.JAR:
+		return
+	var n: Sprite2D = piece_node[c.x][c.y]
+	special[c.x][c.y] = Sp.NONE
+	color[c.x][c.y] = -1
+	piece_node[c.x][c.y] = null
+	decrease_shadow(c)
+	score += 30
+	goal_hit("jar", global_cell_pos(c), tex_jar)
+	if not fast_mode:
+		_fx_shatter(cell_pos(c))
+	if n:
+		var tw := n.create_tween()
+		tw.tween_property(n, "scale", n.scale * 1.18, 0.06)
+		tw.tween_property(n, "scale", Vector2.ZERO, 0.12)
+		tw.tween_callback(n.queue_free)
+
+
 ## Sandıktan kopan çapraz tahta: dönerek aşağı düşer ve kaybolur.
 func _drop_plank(box_sprite: Sprite2D, mirrored: bool) -> void:
 	var p := Sprite2D.new()
@@ -1913,6 +1938,9 @@ func hit_cell(c: Vector2i) -> void:
 	if special[c.x][c.y] == Sp.GOLD:
 		collect_gold(c)
 		return
+	if special[c.x][c.y] == Sp.JAR:
+		break_jar(c)
+		return
 	if special[c.x][c.y] != Sp.NONE:
 		_trigger_special(c, {})
 		return
@@ -1929,6 +1957,9 @@ func _trigger_special(c: Vector2i, extra: Dictionary) -> void:
 		return
 	if sp == Sp.GOLD:
 		collect_gold(c)
+		return
+	if sp == Sp.JAR:
+		break_jar(c)
 		return
 	var n: Sprite2D = piece_node[c.x][c.y]
 	special[c.x][c.y] = Sp.NONE
@@ -2225,6 +2256,8 @@ func _cell_goal_value(p: Vector2i) -> float:
 		return 6.0 if goals.get(obst[x][y] if obst[x][y] != "" else "box", 0) > 0 or goals.get("box", 0) > 0 else 0.5
 	if chain[x][y]:
 		return 6.0 if goals.get("chain", 0) > 0 else 1.0
+	if special[x][y] == Sp.JAR:
+		return 6.0 if goals.get("jar", 0) > 0 else 0.5
 	var v := 0.0
 	if shadow[x][y] > 0 and goals.get("shadow", 0) > 0:
 		v += 5.0
