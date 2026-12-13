@@ -1,2 +1,4 @@
-## v0.7.4
-- Düzeltme: Uçan Top roket/bomba taşırken indiği karedeki taşı ve sisi de temizliyor
+## v0.7.5
+- Kavanoz ve altın para artık yer değiştirmiyor, sadece altları boşalınca düşüyor
+- Birleşim sırasında başka bir patlama çarpınca tahtanın donması düzeltildi
+- Tahta kenarından dışarı sürüklemedeki hata düzeltildi
