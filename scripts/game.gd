@@ -431,6 +431,108 @@ func _ready() -> void:
 				await _snap(fp.replace(".png", "_l8.png"))
 				get_tree().quit()
 				return
+			if a.begins_with("--chaos="):
+				# Karmaşa testi: hamleler, özel taşlar, birleşimler, güçlendiriciler, geçersiz hamleler
+				# tahta durulmadan üst üste yapılır; donma, kayıp/hayalet taş, boş kalan hücre aranır.
+				var clv := int(a.substr(8))
+				Engine.time_scale = 2.5
+				for ok_ in ["ob_box", "ob_shadow", "ob_jar"]:
+					Progress.seen[ok_] = true
+				for gk in Progress.GAME_BOOSTERS:
+					Progress.seen["gb_" + gk] = true
+				start_level(clv, false, false)
+				while busy or not rt_on:
+					await _wait(0.1)
+				moves_left = 999
+				for gk2 in goals.keys():
+					goals[gk2] = 9999
+				var cerr := 0
+				var nact := 0
+				var t0c := Time.get_ticks_msec()
+				var last_quiet := rt_time
+				var sps := [Sp.ROCKET_H, Sp.ROCKET_V, Sp.BOMB, Sp.FIREFLY, Sp.LANTERN]
+				while Time.get_ticks_msec() - t0c < int(OS.get_environment("CHAOS_MS") if OS.get_environment("CHAOS_MS") != "" else "25000"):
+					await _wait(randf_range(0.12, 0.35))
+					if game_over or not rt_on:
+						if game_over:
+							break
+						continue
+					moves_left = 999
+					if rt_quiet():
+						last_quiet = rt_time
+						cerr += _verify_board()
+						cerr += _ghost_check()
+					elif rt_time - last_quiet > 6.0:
+						# Eylemi bırak, tahtanın kendiliğinden durulmasını bekle.
+						var tq := rt_time
+						while not rt_quiet() and rt_time - tq < 15.0:
+							await get_tree().process_frame
+						if rt_quiet():
+							last_quiet = rt_time
+							continue
+						print("HATA: DONMA bolum %d hareket=%d is=%d kuyruk=%d" % [clv, rt_moving.size(), rt_jobs, activation_queue.size()])
+						_print_rt_state()
+						for mn in rt_moving.keys():
+							var md: Dictionary = rt_moving[mn]
+							var mc: Vector2i = md["c"]
+							var bl := mc + Vector2i(0, 1)
+							print("  hareket: hedef=", mc, " konum=", pos_to_cell(mn.global_position), " sahip=", piece_node[mc.x][mc.y] == mn, " alt=", bl, " alt_bos=", is_empty_slot(bl), " alt_kilit=", rt_locked(bl), " t0=", md.get("t0", -1), " simdi=", rt_time, " v=", md["v"])
+						cerr += 1
+						break
+					var r := randf()
+					var still := []
+					for x in COLS:
+						for y in ROWS:
+							var cc := Vector2i(x, y)
+							if is_cell(cc) and rt_still(cc) and has_piece(cc):
+								still.append(cc)
+					if still.is_empty():
+						continue
+					nact += 1
+					if r < 0.4:
+						var qm := quick_move()
+						if not qm.is_empty() and rt_still(qm["a"]):
+							if qm["kind"] == "swap":
+								player_swap(qm["a"], qm["b"])
+							else:
+								player_tap(qm["a"])
+					elif r < 0.55:
+						var act_sp := still.filter(func(q): return is_active_sp(special[q.x][q.y]))
+						if not act_sp.is_empty():
+							player_tap(act_sp.pick_random())
+					elif r < 0.72:
+						var pa: Vector2i = still.pick_random()
+						var pb: Vector2i = pa + DIRS4.pick_random()
+						if is_cell(pb) and rt_still(pb) and is_swappable(pa) and is_swappable(pb):
+							for pc in [pa, pb]:
+								special[pc.x][pc.y] = sps.pick_random()
+								color[pc.x][pc.y] = -1
+								_style_piece(piece_node[pc.x][pc.y], -1, special[pc.x][pc.y])
+							player_swap(pa, pb)
+					elif r < 0.82:
+						var gk: String = Progress.GAME_BOOSTERS.pick_random()
+						Progress.game_boosters[gk] = 9
+						if gk == "zar":
+							if rt_quiet():
+								_use_booster(gk, INVALID)
+						else:
+							_use_booster(gk, still.pick_random())
+					else:
+						var qa: Vector2i = still.pick_random()
+						player_swap(qa, qa + DIRS4.pick_random())
+				var tq2 := rt_time
+				while not rt_quiet() and rt_time - tq2 < 15.0:
+					await get_tree().process_frame
+				if not rt_quiet():
+					print("HATA: DONMA (son) bolum %d hareket=%d is=%d kuyruk=%d" % [clv, rt_moving.size(), rt_jobs, activation_queue.size()])
+					_print_rt_state()
+					cerr += 1
+				elif not game_over:
+					await _wait(0.6)
+					cerr += _verify_board() + _ghost_check()
+				print("CHAOS bolum %d: eylem=%d hata=%d bitti=%s en_uzun_kare=%.1fms" % [clv, nact, cerr, game_over, tick_max / 1000.0])
+				get_tree().quit()
+				return
 			if a.begins_with("--rt-sim="):
 				var lv := int(a.substr(9))
 				Engine.time_scale = 2.5
@@ -886,7 +988,7 @@ func start_level(n: int, with_tutorial := true, with_tip := true) -> void:
 		tw.tween_property(hud_top, "position:y", inset_top - 6.0, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.1)
 		tw.tween_property(booster_slots, "modulate:a", 1.0, 0.3).set_delay(0.25)
 		tw.tween_property(menu_btn, "modulate:a", 1.0, 0.3).set_delay(0.25)
-		await tw.finished
+		await _tw_wait(tw, 3.0)
 	await _intro_drop()
 	if not test_mode:
 		_goal_sparkle()
@@ -1057,6 +1159,15 @@ func _intro_drop() -> void:
 
 # ================================================================ yardımcılar
 
+## Bir tween'in bitmesini bekler; tween'in bağlı olduğu taş bu arada yok olursa (patlarsa) da devam eder.
+## (Düğüme bağlı tween, düğüm silinince "bitti" sinyali vermeden ölür; beklemek oyunu dondururdu.)
+func _tw_wait(tw: Tween, max_t: float) -> void:
+	var t := 0.0
+	while tw != null and tw.is_valid() and tw.is_running() and t < max_t:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+
+
 func _wait(t: float) -> void:
 	if t <= 0.0:
 		return
@@ -1081,6 +1192,11 @@ func is_matchable(c: Vector2i) -> bool:
 
 func is_movable(c: Vector2i) -> bool:
 	return has_piece(c) and not chain[c.x][c.y]
+
+
+## Oyuncu yer değiştirebilir mi: kavanoz ve altın para yer değiştirmez, sadece altları boşalınca düşer.
+func is_swappable(c: Vector2i) -> bool:
+	return is_movable(c) and special[c.x][c.y] != Sp.JAR and special[c.x][c.y] != Sp.GOLD
 
 
 func is_empty_slot(c: Vector2i) -> bool:
@@ -1264,13 +1380,13 @@ func best_actions(limit := 999) -> Array:
 	for x in COLS:
 		for y in ROWS:
 			var a := Vector2i(x, y)
-			if not is_movable(a):
+			if not is_swappable(a):
 				continue
 			if is_active_sp(special[x][y]):
 				res.append({"kind": "tap", "a": a, "score": 6 + _sp_value(special[x][y])})
 			for d in [Vector2i(1, 0), Vector2i(0, 1)]:
 				var b: Vector2i = a + d
-				if not is_movable(b):
+				if not is_swappable(b):
 					continue
 				var spa: int = special[a.x][a.y]
 				var spb: int = special[b.x][b.y]
@@ -1356,7 +1472,7 @@ func quick_move(first_only := false) -> Dictionary:
 	for x in COLS:
 		for y in ROWS:
 			var a := Vector2i(x, y)
-			if not is_movable(a):
+			if not is_swappable(a):
 				continue
 			if is_active_sp(special[x][y]):
 				if first_only:
@@ -1366,7 +1482,7 @@ func quick_move(first_only := false) -> Dictionary:
 					best = {"kind": "tap", "a": a}
 			for d in [Vector2i(1, 0), Vector2i(0, 1)]:
 				var b: Vector2i = a + d
-				if not is_movable(b) or color[a.x][a.y] == color[b.x][b.y]:
+				if not is_swappable(b) or color[a.x][a.y] == color[b.x][b.y]:
 					continue
 				if is_active_sp(special[b.x][b.y]):
 					continue
@@ -1445,7 +1561,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _handle_tap(c: Vector2i) -> void:
 	if rt_on and not game_over and booster_mode == "":
-		if not is_cell(c) or not rt_still(c) or not is_movable(c):
+		if not is_cell(c) or not rt_still(c) or not is_swappable(c):
 			clear_selection()
 			return
 	if busy and not game_over and booster_mode == "" and is_cell(c) and is_active_sp(special[c.x][c.y]):
@@ -1457,7 +1573,7 @@ func _handle_tap(c: Vector2i) -> void:
 		if is_cell(c):
 			_use_booster(booster_mode, c)
 		return
-	if not is_movable(c):
+	if not is_swappable(c):
 		clear_selection()
 		return
 	if is_active_sp(special[c.x][c.y]) and selected == INVALID:
@@ -1508,7 +1624,7 @@ func player_swap(a: Vector2i, b: Vector2i) -> void:
 	if busy and not game_over and not test_mode and booster_mode == "" and is_cell(a) and is_cell(b):
 		_queue_action({"kind": "swap", "a": a, "b": b, "na": piece_node[a.x][a.y], "nb": piece_node[b.x][b.y]})
 		return
-	if busy or game_over or not is_movable(a) or not is_movable(b):
+	if busy or game_over or not is_swappable(a) or not is_swappable(b):
 		return
 	if tut_waiting and not _tut_allows_swap(a, b):
 		return
@@ -1600,7 +1716,7 @@ func _animate_swap(a: Vector2i, b: Vector2i) -> void:
 		st.tween_property(s, "scale", base_scale() * k, SWAP_TIME * 0.5).set_trans(Tween.TRANS_SINE)
 		st.tween_property(s, "scale", base_scale(), SWAP_TIME * 0.5).set_trans(Tween.TRANS_SINE)
 		first = false
-	await tw.finished
+	await _tw_wait(tw, 3.0)
 	for c in [a, b]:
 		var s2: Sprite2D = piece_node[c.x][c.y]
 		if s2:
@@ -2131,6 +2247,36 @@ func _globe_mark(c: Vector2i, nd) -> void:
 			halo.queue_free())
 
 
+func _print_rt_state() -> void:
+	for x in COLS:
+		for y in ROWS:
+			var c := Vector2i(x, y)
+			if rt_lock[x][y] > rt_time:
+				print("  kilit ", c, " ", rt_lock[x][y] - rt_time)
+			if is_empty_slot(c) and _could_fill(c):
+				print("  dolmayan bos ", c, " ust=", up_of(c), " ust_tas=", has_piece(up_of(c)) if is_cell(up_of(c)) else false)
+
+
+## Tahtada görünen ama hiçbir kareye ait olmayan taş (hayalet) var mı.
+func _ghost_check() -> int:
+	var owned := {}
+	for x in COLS:
+		for y in ROWS:
+			if piece_node[x][y] != null:
+				owned[piece_node[x][y]] = true
+	var errs := 0
+	for ch in pieces_root.get_children():
+		if ch is Sprite2D and not owned.has(ch) and not ch.is_queued_for_deletion() and ch.visible and ch.modulate.a > 0.5 and ch.scale.x > base_scale().x * 0.5:
+			# Patlarken küçülenler sayılmaz; tam boy kalan sahipsiz taş hatadır.
+			if not ch.has_meta("ghost_seen"):
+				ch.set_meta("ghost_seen", rt_time)
+			elif rt_time - float(ch.get_meta("ghost_seen")) > 1.5:
+				print("HATA: hayalet taş ", pos_to_cell(ch.global_position))
+				errs += 1
+				ch.remove_meta("ghost_seen")
+	return errs
+
+
 func _cell_of_node(n) -> Vector2i:
 	if not is_instance_valid(n):
 		return INVALID
@@ -2391,12 +2537,12 @@ func _fly_firefly(from: Vector2i, to: Vector2i, carry: int) -> void:
 	up.tween_property(s, "position:y", p0.y - lift, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	up.tween_property(s, "scale", b * 1.35, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	up.tween_property(sh, "modulate:a", 0.38, 0.25)
-	await up.finished
+	await _tw_wait(up, 3.0)
 	# Asılı kalma
 	var hv := s.create_tween()
 	hv.tween_property(s, "rotation", 0.12, 0.07)
 	hv.tween_property(s, "rotation", -0.1, 0.08)
-	await hv.finished
+	await _tw_wait(hv, 3.0)
 	var mark := _crosshair(to)
 	var start := s.position
 	var end := p2 - Vector2(0, lift)
@@ -2419,7 +2565,7 @@ func _fly_firefly(from: Vector2i, to: Vector2i, carry: int) -> void:
 		if t - last[0] > 0.07:
 			last[0] = t
 			_spark_at(q + Vector2(0, CELL * 0.2), Color(0.85, 0.7, 1.0)), 0.0, 1.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	await tw.finished
+	await _tw_wait(tw, 3.0)
 	if not is_instance_valid(s):
 		return
 	# Çakılma
@@ -2427,7 +2573,7 @@ func _fly_firefly(from: Vector2i, to: Vector2i, carry: int) -> void:
 	dn.tween_property(s, "position", p2, 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	dn.tween_property(s, "scale", b * 0.95, 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	dn.tween_property(s, "rotation", 0.0, 0.1)
-	await dn.finished
+	await _tw_wait(dn, 3.0)
 	s.queue_free()
 	if is_instance_valid(mark):
 		mark.queue_free()
@@ -2660,7 +2806,7 @@ func _combo(a: Vector2i, b: Vector2i) -> void:
 		tw.tween_property(na, "scale", base_scale() * 1.3, SWAP_TIME * 0.8)
 		if nb:
 			tw.tween_property(nb, "scale", base_scale() * 1.3, SWAP_TIME * 0.8)
-		await tw.finished
+		await _tw_wait(tw, 3.0)
 	if not fast_mode:
 		_flash(cell_pos(b), Color(1, 1, 0.9), 2.5)
 	# İkisini de tahtadan al.
@@ -2926,7 +3072,9 @@ func _rt_match(preferred: Array) -> bool:
 
 ## Oyuncu hamlesi (gerçek zamanlı): iki sakin taş yer değiştirir.
 func rt_swap(a: Vector2i, b: Vector2i) -> void:
-	if not (rt_still(a) and rt_still(b)) or not is_movable(a) or not is_movable(b):
+	if not is_cell(a) or not is_cell(b):
+		return
+	if not (rt_still(a) and rt_still(b)) or not is_swappable(a) or not is_swappable(b):
 		return
 	stop_hint()
 	reset_idle()
@@ -2968,7 +3116,7 @@ func rt_swap(a: Vector2i, b: Vector2i) -> void:
 			tw.tween_property(nb, "position", cell_pos(b), SWAP_TIME * 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		rt_lock_cell(a, SWAP_TIME * 1.6 + 0.05)
 		rt_lock_cell(b, SWAP_TIME * 1.6 + 0.05)
-		await tw.finished
+		await _tw_wait(tw, 3.0)
 		rt_jobs -= 1
 		return
 	_hide_tutorial_overlay()
@@ -3206,7 +3354,7 @@ func shuffle_board(by_booster := false) -> void:
 	var tw := create_tween().set_parallel()
 	for c in cells:
 		tw.tween_property(piece_node[c.x][c.y], "scale", Vector2.ZERO, 0.18)
-	await tw.finished
+	await _tw_wait(tw, 3.0)
 	var ok := false
 	for attempt in 300:
 		cols.shuffle()
@@ -3224,7 +3372,7 @@ func shuffle_board(by_booster := false) -> void:
 		_style_piece(n, color[c.x][c.y], Sp.NONE)
 		n.scale = Vector2.ZERO
 		tw2.tween_property(n, "scale", base_scale(), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	await tw2.finished
+	await _tw_wait(tw2, 3.0)
 	if not ok and not find_groups().is_empty():
 		await settle([])
 
@@ -3899,7 +4047,7 @@ func _fx_hammer(c: Vector2i) -> void:
 	tw.tween_property(h, "modulate:a", 1.0, 0.1)
 	tw.parallel().tween_property(h, "rotation", 0.95, 0.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tw.tween_property(h, "rotation", -0.32, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await tw.finished
+	await _tw_wait(tw, 3.0)
 	_dust(cell_pos(c), 2, Color(1, 0.97, 0.9, 0.9), 0.8)
 	for i in 4:
 		_spark_at(cell_pos(c) + Vector2.from_angle(randf() * TAU) * CELL * 0.4, Color(1.0, 0.9, 0.5))
@@ -4035,7 +4183,7 @@ func _fx_dice() -> void:
 	tw.tween_property(d, "scale", Vector2(k, k) * 1.3, 0.1)
 	tw.parallel().tween_property(d, "modulate:a", 0.0, 0.18)
 	tw.tween_callback(d.queue_free)
-	await tw.finished
+	await _tw_wait(tw, 3.0)
 
 
 ## Kavanoz kırılınca cam kırıkları saçılır, parlar.
@@ -5342,7 +5490,7 @@ func _play_tutorial_steps() -> int:
 		elif st.get("swap") != null:
 			var a := Vector2i(st["swap"][0][0], st["swap"][0][1])
 			var b := Vector2i(st["swap"][1][0], st["swap"][1][1])
-			if not is_movable(a) or not is_movable(b):
+			if not is_swappable(a) or not is_swappable(b):
 				print("HATA: öğretici hamlesi yapılamaz, seviye %d" % level_num)
 				errs += 1
 				continue
