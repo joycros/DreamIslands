@@ -1196,7 +1196,43 @@ func settle(preferred: Array) -> void:
 	if combo >= 3 and not test_mode:
 		show_toast(tr(["COMBO_1", "COMBO_2", "COMBO_3"][mini(combo - 3, 2)]))
 	if not _all_goals_done() and best_actions(1).is_empty():
-		await shuffle_board()
+		# Altın bölümünde hamle kalmazsa tahtadaki paralar toplanır.
+		if gold_level:
+			var any := false
+			for x in COLS:
+				for y in ROWS:
+					if special[x][y] == Sp.GOLD:
+						collect_gold(Vector2i(x, y))
+						any = true
+			if any:
+				await _wait(0.2 if not fast_mode else 0.02)
+				await settle([])
+				return
+		# Kilitlenme koruması: beslenemeyen boş kareler yerinde belirerek dolar.
+		if _refill_blocked() > 0:
+			await _wait(0.25 if not fast_mode else 0.02)
+			if not find_groups().is_empty():
+				await settle([])
+				return
+		if best_actions(1).is_empty():
+			await shuffle_board()
+
+
+## Hiç hamle kalmadığında boş kalan kareleri yeni taşlarla doldurur (yukarıdan beslenemeyen yerler).
+func _refill_blocked() -> int:
+	var n := 0
+	for x in COLS:
+		for y in ROWS:
+			var c := Vector2i(x, y)
+			if is_empty_slot(c) and not chain[x][y]:
+				color[x][y] = palette.pick_random()
+				special[x][y] = Sp.NONE
+				var pn := _make_piece_node(c, cell_pos(c))
+				pn.scale = Vector2.ZERO
+				pn.create_tween().tween_property(pn, "scale", base_scale(), 0.2 if not fast_mode else 0.01).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				piece_node[x][y] = pn
+				n += 1
+	return n
 
 
 func clear_groups(groups: Array, preferred: Array, combo: int) -> void:
@@ -1782,6 +1818,8 @@ func shuffle_board(by_booster := false) -> void:
 			if is_matchable(c) and not chain[x][y]:
 				cells.append(c)
 				cols.append(color[x][y])
+	if cells.size() < 3:
+		return
 	var tw := create_tween().set_parallel()
 	for c in cells:
 		tw.tween_property(piece_node[c.x][c.y], "scale", Vector2.ZERO, 0.18)
@@ -1804,7 +1842,7 @@ func shuffle_board(by_booster := false) -> void:
 		n.scale = Vector2.ZERO
 		tw2.tween_property(n, "scale", base_scale(), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await tw2.finished
-	if not ok:
+	if not ok and not find_groups().is_empty():
 		await settle([])
 
 
@@ -2037,7 +2075,7 @@ func _fly_star(from: Vector2, to: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	if star_fill and not star_nodes.is_empty():
-		var target := float(score)
+		var target := float(gold_got if gold_level else score)
 		if absf(shown_score - target) > 0.5:
 			shown_score = lerpf(shown_score, target, minf(1.0, delta * 6.0))
 			_draw_star_bar()
@@ -2895,8 +2933,9 @@ func _draw_star_bar() -> void:
 ## Kazanılan yıldız sayısı (kazanınca en az 1).
 func earned_stars() -> int:
 	var n := 1
+	var v := gold_got if gold_level else score
 	for i in range(1, 3):
-		if score >= star_th[i]:
+		if v >= star_th[i]:
 			n = i + 1
 	return n
 

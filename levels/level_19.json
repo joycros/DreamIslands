@@ -39,5 +39,10 @@
   "box": 21,
   "shadow": 72
  },
+ "stars": [
+  18800,
+  30000,
+  47700
+ ],
  "booster_tut": "ruzgar"
 }

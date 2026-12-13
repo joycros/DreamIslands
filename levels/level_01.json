@@ -48,5 +48,10 @@
    "expect": "match"
   }
  ],
+ "stars": [
+  4000,
+  6500,
+  9500
+ ],
  "intro_obstacle": "box"
 }

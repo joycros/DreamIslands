@@ -32,5 +32,10 @@
  "goals": {
   "box": 55
  },
+ "stars": [
+  6000,
+  9600,
+  13700
+ ],
  "booster_tut": "asa"
 }

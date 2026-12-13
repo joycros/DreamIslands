@@ -43,5 +43,10 @@
  "goals": {
   "shadow": 49
  },
+ "stars": [
+  4500,
+  7200,
+  10200
+ ],
  "intro_obstacle": "shadow"
 }

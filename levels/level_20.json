@@ -32,5 +32,10 @@
  "gold_level": true,
  "goals": {
   "gold": 0
- }
+ },
+ "stars": [
+  80,
+  130,
+  155
+ ]
 }

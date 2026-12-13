@@ -32,5 +32,10 @@
  "goals": {
   "jar": 27
  },
+ "stars": [
+  4400,
+  7000,
+  10800
+ ],
  "intro_obstacle": "jar"
 }

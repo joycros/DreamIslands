@@ -44,5 +44,10 @@
   "box": 13,
   "shadow": 32
  },
+ "stars": [
+  4800,
+  7600,
+  12200
+ ],
  "booster_tut": "start"
 }

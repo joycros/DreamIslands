@@ -102,6 +102,8 @@ def fog_mask(kind, lay):
     return m
 
 
+STARS = {"1": [4000, 6500, 9500], "2": [4300, 6900, 12800], "3": [5000, 8000, 12400], "4": [4500, 7200, 10200], "5": [4100, 6600, 8800], "6": [5500, 8800, 12800], "7": [5900, 9500, 19200], "8": [4800, 7600, 12200], "9": [5100, 8200, 11000], "10": [10000, 16000, 21900], "11": [7900, 12700, 19500], "12": [6000, 9600, 13700], "13": [4400, 7000, 10800], "14": [8000, 12700, 21900], "15": [7000, 11300, 15400], "16": [3300, 5300, 7200], "17": [7400, 11800, 17300], "18": [7400, 11900, 15100], "19": [18800, 30000, 47700], "20": [80, 130, 155]}
+
 EN = {
     "Yanındaki SANDIĞI eşleştirerek kır!": "Break the CRATE by matching next to it!",
 }
@@ -149,6 +151,7 @@ if __name__ == "__main__":
                 st = dict(st); k = f"TUT_{n:02d}_{j}"
                 rows.append([k, st["text"], EN[st["text"]]]); st["text"] = k; steps.append(st)
             out["tutorial"] = steps
+        out["stars"] = STARS[str(n)] if str(n) in STARS else STARS.get(n)
         out.update(d)
         with open(f"levels/level_{n:02d}.json", "w", encoding="utf-8") as f:
             json.dump(out, f, ensure_ascii=False, indent=1)
