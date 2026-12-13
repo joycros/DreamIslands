@@ -85,6 +85,8 @@ var test_mode := false
 var integrity_errors := 0
 var moves_at_win := 0
 var bonus_skipping := false
+var beam_t0 := 0
+var beam_n := 0
 var extra_buys := 0
 var sim_input := false
 
@@ -303,6 +305,22 @@ func _ready() -> void:
 				LevelStart.open(hud_root, 8, func(): pass)
 				await _wait(1.3)
 				await _snap(fp.replace(".png", "_l8.png"))
+				get_tree().quit()
+				return
+			if a.begins_with("--fx-shot="):
+				var xp := a.substr(10)
+				start_level(7, false, false)
+				await _wait(2.0)
+				_handle_tap(Vector2i(3, 4))
+				await _wait(0.16)
+				await _snap(xp.replace(".png", "_rocket.png"))
+				await _wait(2.0)
+				for x in COLS:
+					for y in ROWS:
+						if special[x][y] == Sp.BOMB:
+							_handle_tap(Vector2i(x, y))
+				await _wait(0.1)
+				await _snap(xp.replace(".png", "_bomb.png"))
 				get_tree().quit()
 				return
 			if a.begins_with("--tut-shot="):
@@ -1278,7 +1296,7 @@ func decrease_shadow(c: Vector2i) -> void:
 	if shadow[c.x][c.y] == 0:
 		goal_hit("shadow", global_cell_pos(c), tex_shadow)
 	if not fast_mode:
-		spawn_burst(cell_pos(c), Color("b9a4ff"), 8)
+		_fx_puffs(cell_pos(c))
 	queue_redraw()
 
 
@@ -1312,6 +1330,8 @@ func damage_box(c: Vector2i) -> void:
 		goal_hit(kind, global_cell_pos(c), tex_jar if kind == "jar" else tex_box[0])
 		if kind == "jar" and not fast_mode:
 			_fx_shatter(cell_pos(c))
+		elif not fast_mode:
+			_fx_chunks(cell_pos(c), [Color("c8874a"), Color("9a5a2a"), Color("e0b070")])
 		if n:
 			var tw := n.create_tween()
 			tw.tween_property(n, "scale", n.scale * 1.15, 0.06)
@@ -1666,6 +1686,7 @@ func _column_fed(c: Vector2i) -> bool:
 
 
 func apply_gravity() -> void:
+	var landed := {}
 	while true:
 		var moved := {}
 		var moves := []
@@ -1712,11 +1733,22 @@ func apply_gravity() -> void:
 			break
 		var tick := 0.016 if fast_mode else FALL_TICK
 		for c in moves:
+			landed[c] = true
 			var n: Sprite2D = piece_node[c.x][c.y]
 			if n:
 				var tw := n.create_tween()
 				tw.tween_property(n, "position", cell_pos(c), tick)
 		await _wait(tick)
+	if not fast_mode:
+		for c in landed.keys():
+			if not is_cell(c):
+				continue
+			var n: Sprite2D = piece_node[c.x][c.y]
+			if n and is_empty_slot(c + Vector2i(0, 1)) == false:
+				var b := base_scale()
+				var tw := n.create_tween()
+				tw.tween_property(n, "scale", Vector2(b.x * 1.12, b.y * 0.86), 0.06)
+				tw.tween_property(n, "scale", b, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _could_fill(c: Vector2i) -> bool:
@@ -2197,8 +2229,13 @@ func spawn_burst(at: Vector2, col: Color, amount := 12) -> void:
 	p.initial_velocity_min = 220.0
 	p.initial_velocity_max = 420.0
 	p.gravity = Vector2(0, 900)
-	p.scale_amount_min = 7.0
-	p.scale_amount_max = 13.0
+	p.texture = tex_fx["shard"]
+	p.scale_amount_min = 0.14
+	p.scale_amount_max = 0.26
+	p.angular_velocity_min = -360.0
+	p.angular_velocity_max = 360.0
+	p.angle_min = 0.0
+	p.angle_max = 360.0
 	var fade := Gradient.new()
 	fade.set_color(0, col.lightened(0.3))
 	fade.set_color(1, Color(col.r, col.g, col.b, 0.0))
@@ -2206,6 +2243,42 @@ func spawn_burst(at: Vector2, col: Color, amount := 12) -> void:
 	fx_root.add_child(p)
 	p.emitting = true
 	p.finished.connect(p.queue_free)
+	_flash(at, col, 0.9)
+
+
+## Kısa parlama (yumuşak ışık topu).
+func _flash(at: Vector2, col: Color, cells: float) -> void:
+	var g := Sprite2D.new()
+	g.texture = tex_fx["glow"]
+	g.position = at
+	g.modulate = Color(col.lightened(0.4), 0.85)
+	var sc := CELL * cells / 128.0
+	g.scale = Vector2(sc, sc) * 0.5
+	g.z_index = 4
+	fx_root.add_child(g)
+	var tw := g.create_tween().set_parallel()
+	tw.tween_property(g, "scale", Vector2(sc, sc) * 1.4, 0.22)
+	tw.tween_property(g, "modulate:a", 0.0, 0.22)
+	tw.chain().tween_callback(g.queue_free)
+
+
+## Sis dağılırken mor duman topakları.
+func _fx_puffs(at: Vector2) -> void:
+	for i in 4:
+		var s := Sprite2D.new()
+		s.texture = tex_fx["puff"]
+		s.modulate = Color(0.78, 0.66, 1.0, 0.85)
+		var sc := CELL * randf_range(0.35, 0.55) / 128.0
+		s.scale = Vector2(sc, sc)
+		s.position = at + Vector2(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2)) * CELL
+		s.z_index = 4
+		fx_root.add_child(s)
+		var dir := Vector2.from_angle(randf() * TAU) * CELL * randf_range(0.4, 0.8)
+		var tw := s.create_tween().set_parallel()
+		tw.tween_property(s, "position", s.position + dir + Vector2(0, -CELL * 0.3), 0.55).set_ease(Tween.EASE_OUT)
+		tw.tween_property(s, "scale", Vector2(sc, sc) * 1.7, 0.55)
+		tw.tween_property(s, "modulate:a", 0.0, 0.55).set_ease(Tween.EASE_IN)
+		tw.chain().tween_callback(s.queue_free)
 
 
 ## Ekran sarsıntısı (tahta ve efektler birlikte titrer).
@@ -2265,6 +2338,23 @@ func _fx_shatter(at: Vector2) -> void:
 		_fly_gravity(s, v, 0.6)
 
 
+## Sandık kırılınca tahta parçaları fırlayıp düşer.
+func _fx_chunks(at: Vector2, cols: Array) -> void:
+	for i in 6:
+		var s := Sprite2D.new()
+		s.texture = tex_fx["shard"]
+		s.modulate = cols[i % cols.size()]
+		var sc := CELL * randf_range(0.2, 0.32) / 128.0
+		s.scale = Vector2(sc * 1.3, sc * 0.8)
+		s.position = at + Vector2(randf_range(-0.25, 0.25), randf_range(-0.25, 0.25)) * CELL
+		s.rotation = randf() * TAU
+		s.z_index = 6
+		fx_root.add_child(s)
+		var ang := randf_range(-PI * 0.9, -PI * 0.1)
+		_fly_gravity(s, Vector2(cos(ang), sin(ang)) * randf_range(CELL * 1.4, CELL * 3.0), 0.7)
+	_shake(3.0)
+
+
 ## Yerçekimiyle uçan parça: önce fırlar, sonra düşer ve söner.
 func _fly_gravity(s: Node2D, v: Vector2, life: float) -> void:
 	var start := s.position
@@ -2292,22 +2382,46 @@ func _fx_rocket(c: Vector2i, horiz: bool) -> void:
 		s.rotation = v.angle()
 		s.z_index = 5
 		fx_root.add_child(s)
+		var trail := Sprite2D.new()
+		trail.texture = tex_fx["streak"]
+		trail.modulate = Color(1.0, 0.85, 0.45, 0.9)
+		trail.scale = Vector2(CELL * 3.0 / 256.0, CELL * 0.9 / 64.0) / s.scale
+		trail.position = Vector2(-CELL * 1.4, 0) / s.scale.x
+		trail.show_behind_parent = true
+		s.add_child(trail)
+		var sp := CPUParticles2D.new()
+		sp.texture = tex_fx["spark"]
+		sp.amount = 18
+		sp.lifetime = 0.35
+		sp.local_coords = false
+		sp.spread = 40
+		sp.direction = Vector2(-1, 0)
+		sp.initial_velocity_min = 60
+		sp.initial_velocity_max = 160
+		sp.scale_amount_min = 0.12 / s.scale.x
+		sp.scale_amount_max = 0.22 / s.scale.x
+		sp.color = Color(1, 0.85, 0.4)
+		s.add_child(sp)
 		var tw := s.create_tween()
-		tw.tween_property(s, "position", s.position + v * CELL * 9, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(s, "position", s.position + v * CELL * 9, 0.38).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.tween_callback(s.queue_free)
+	_shake(4.0)
 
 
 func _fx_ring(c: Vector2i, radius_cells: float) -> void:
 	if fast_mode:
 		return
 	var s := Sprite2D.new()
-	s.texture = tex_touch
+	s.texture = tex_fx["ring"]
 	s.position = cell_pos(c)
 	s.scale = Vector2(0.2, 0.2)
 	s.modulate = Color(1, 0.9, 0.6)
 	s.z_index = 5
 	fx_root.add_child(s)
-	var target := CELL * radius_cells * 2.0 / float(tex_touch.get_width()) * 1.6
+	_flash(cell_pos(c), Color(1, 0.95, 0.8), radius_cells * 2.2)
+	if radius_cells >= 2.0:
+		_shake(4.0 + radius_cells * 3.0)
+	var target := CELL * radius_cells * 2.0 / 128.0 * 1.3
 	var tw := s.create_tween().set_parallel()
 	tw.tween_property(s, "scale", Vector2(target, target), 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(s, "modulate:a", 0.0, 0.3)
@@ -2318,14 +2432,27 @@ func _fx_ring(c: Vector2i, radius_cells: float) -> void:
 func _fx_beam(from: Vector2i, to: Vector2i) -> void:
 	if fast_mode:
 		return
+	var now := Time.get_ticks_msec()
+	if now - beam_t0 > 120:
+		beam_t0 = now
+		beam_n = 0
+	beam_n += 1
 	var l := Line2D.new()
-	l.points = PackedVector2Array([cell_pos(from), cell_pos(to)])
-	l.width = 10.0
-	l.default_color = Color(0.75, 0.95, 1.0, 0.9)
+	l.points = PackedVector2Array([cell_pos(from), cell_pos(from)])
+	l.width = 14.0
+	l.default_color = Color(0.85, 0.97, 1.0, 0.95)
+	l.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	l.end_cap_mode = Line2D.LINE_CAP_ROUND
 	l.z_index = 4
 	fx_root.add_child(l)
+	var a := cell_pos(from)
+	var b := cell_pos(to)
 	var tw := l.create_tween()
-	tw.tween_property(l, "modulate:a", 0.0, 0.35)
+	tw.tween_interval(beam_n * 0.02)
+	tw.tween_method(func(t: float): l.set_point_position(1, a.lerp(b, t)), 0.0, 1.0, 0.12)
+	tw.tween_callback(func(): spawn_burst(b, Color(0.8, 0.95, 1.0), 6))
+	tw.tween_property(l, "width", 2.0, 0.25)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.25)
 	tw.tween_callback(l.queue_free)
 
 
