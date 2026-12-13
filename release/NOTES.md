@@ -1,2 +1,3 @@
-## v0.7.2
-- Düzeltme: kürenin yakaladığı taşlar takılı kalıyor, iç içe görünüyor, alttaki boşluklar dolmuyor ve oyun dokunmayı almıyordu
+## v0.7.3
+- Kavanozlar artık taşlar gibi düşüyor ve kayıyor (sisin üstünde de); sadece sandıklar sabit
+- v0.7.2 düzeltmesi: küreden sonra takılan taşlar ve donan tahta
