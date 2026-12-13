@@ -132,7 +132,7 @@ var hud_h := 300.0
 var hud_k := 0.33
 var hud_top: Control
 var top_layer: CanvasLayer
-var star_fill: NinePatchRect
+var star_fill: Panel
 var star_x0 := 0.0
 var star_x1 := 1.0
 var star_nodes: Array = []
@@ -271,7 +271,7 @@ func _ready() -> void:
 					ch.queue_free()
 				await _wait(0.5)
 				await _snap(fp.replace(".png", "_board.png"))
-				score = star_th[1] + 10
+				score = int(star_th[1] * 0.6)
 				moves_at_win = 6
 				await _wait(1.0)
 				await _snap(fp.replace(".png", "_stars.png"))
@@ -335,6 +335,9 @@ func _ready() -> void:
 						continue
 					if rt_quiet():
 						errs += _verify_board()
+						if not find_groups().is_empty():
+							print("HATA: duran tahtada patlamamış eşleşme")
+							errs += 1
 					var qm := quick_move()
 					var acts := [] if qm.is_empty() else [qm]
 					for act in acts:
@@ -2279,6 +2282,8 @@ var rt_jobs := 0           # süren patlama/uçuş işleri
 var rt_dirty := false      # eşleşme kontrolü gerekli
 var rt_was_active := false
 var rt_combo := 0
+## En yakın kilit açılma zamanı: kilit açılınca o taşlar da eşleşme için yeniden kontrol edilir.
+var rt_unlock_at := INF
 var bonus_rt := false
 var shake_amt := 0.0
 var tick_max := 0
@@ -2287,6 +2292,7 @@ var tick_slow := 0
 
 func rt_start() -> void:
 	rt_lock = _grid(0.0)
+	rt_unlock_at = INF
 	rt_moving.clear()
 	rt_jobs = 0
 	rt_time = 0.0
@@ -2300,6 +2306,7 @@ func rt_start() -> void:
 func rt_lock_cell(c: Vector2i, t: float) -> void:
 	if rt_on and in_bounds(c):
 		rt_lock[c.x][c.y] = maxf(rt_lock[c.x][c.y], rt_time + t)
+		rt_unlock_at = minf(rt_unlock_at, rt_lock[c.x][c.y])
 
 
 func rt_locked(c: Vector2i) -> bool:
@@ -2330,6 +2337,13 @@ func rt_quiet() -> bool:
 
 func _rt_tick(delta: float) -> void:
 	rt_time += delta
+	if rt_time >= rt_unlock_at:
+		rt_dirty = true
+		rt_unlock_at = INF
+		for x in COLS:
+			for y in ROWS:
+				if rt_lock[x][y] > rt_time:
+					rt_unlock_at = minf(rt_unlock_at, rt_lock[x][y])
 	# 1) Patlama kuyruğu: her biri kendi başına ilerler.
 	while not activation_queue.is_empty():
 		var a: Dictionary = activation_queue.pop_front()
@@ -2535,6 +2549,7 @@ func rt_swap(a: Vector2i, b: Vector2i) -> void:
 	await _animate_swap(a, b)
 	rt_lock[a.x][a.y] = 0.0
 	rt_lock[b.x][b.y] = 0.0
+	rt_dirty = true
 	if spa != Sp.NONE or spb != Sp.NONE:
 		var sp_cell := b if spa != Sp.NONE else a
 		var other := a if spa != Sp.NONE else b
@@ -3914,17 +3929,32 @@ func _build_hud() -> void:
 	clip.add_child(face)
 
 	# Yıldız çubuğu dolgusu (oluğun içinde, çerçevenin altında).
-	star_fill = NinePatchRect.new()
-	star_fill.texture = load("res://assets/ui/cubuk_dolgu.png")
-	star_fill.patch_margin_left = 30
-	star_fill.patch_margin_right = 30
-	star_fill.patch_margin_top = 20
-	star_fill.patch_margin_bottom = 20
+	# Dolgu: oluğun içine tam oturan altın hap (üstte parlak şerit).
+	star_fill = Panel.new()
+	var fsb := StyleBoxFlat.new()
+	fsb.bg_color = Color("ffb21e")
+	fsb.border_color = Color("c96a00")
+	fsb.border_width_bottom = int(maxf(2.0, 8.0 * k))
+	fsb.set_corner_radius_all(int(34.0 * k))
+	star_fill.add_theme_stylebox_override("panel", fsb)
 	star_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	star_fill.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	var shine := Panel.new()
+	var ssb := StyleBoxFlat.new()
+	ssb.bg_color = Color(1, 0.95, 0.7, 0.75)
+	ssb.set_corner_radius_all(int(12.0 * k))
+	shine.add_theme_stylebox_override("panel", ssb)
+	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shine.anchor_right = 1.0
+	shine.offset_left = 14.0 * k
+	shine.offset_right = -14.0 * k
+	shine.offset_top = 10.0 * k
+	shine.offset_bottom = 26.0 * k
+	star_fill.add_child(shine)
 	star_x0 = 903.0 * k
 	star_x1 = 2904.0 * k
-	star_fill.position = Vector2(star_x0, 975.0 * k)
-	star_fill.size = Vector2(0, 56.0 * k)
+	star_fill.position = Vector2(star_x0 + 4.0 * k, 961.0 * k)
+	star_fill.size = Vector2(0, 68.0 * k)
 
 	var bar := TextureRect.new()
 	bar.texture = bar_tex
@@ -4050,7 +4080,7 @@ func _setup_stars() -> void:
 	stars_lit = 0
 	shown_score = 0.0
 	var k := hud_k
-	var cy := 1003.0 * k
+	var cy := 995.0 * k
 	for i in 3:
 		var h: Control = star_nodes[i]
 		var x := star_x0 + (star_x1 - star_x0) * float(star_th[i]) / float(star_th[2])
@@ -4066,7 +4096,7 @@ func _draw_star_bar() -> void:
 	var f := clampf(shown_score / float(star_th[2]), 0.0, 1.0)
 	var w := (star_x1 - star_x0) * f
 	star_fill.size.x = w
-	star_fill.visible = w > 8.0
+	star_fill.visible = w > 70.0 * hud_k
 	var lit := 0
 	for i in 3:
 		if shown_score >= star_th[i]:
