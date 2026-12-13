@@ -30,6 +30,9 @@ var tex_jar: Texture2D
 var tex_gold: Texture2D
 var tex_karo: Array[Texture2D] = []
 var tex_fx := {}
+var tex_prop: Texture2D
+## Kutlama resmi bölüm başında yüklenir ve tutulur; bitişte yüklenip takılma yapmasın.
+var tex_kutlama: Texture2D
 var fx_add := CanvasItemMaterial.new()
 var tex_chain: Texture2D
 var tex_shadow: Texture2D
@@ -148,7 +151,9 @@ func _ready() -> void:
 	tex_sp[Sp.ROCKET_H] = load("res://assets/specials/roket.png")
 	tex_sp[Sp.ROCKET_V] = tex_sp[Sp.ROCKET_H]
 	tex_sp[Sp.BOMB] = load("res://assets/specials/bomba.png")
-	tex_sp[Sp.FIREFLY] = load("res://assets/specials/atesbocegi.png")
+	tex_sp[Sp.FIREFLY] = load("res://assets/specials/pervane_govde.png")
+	tex_prop = load("res://assets/specials/pervane.png")
+	tex_kutlama = load("res://assets/ui/kutlama.png")
 	tex_sp[Sp.LANTERN] = load("res://assets/specials/kure.png")
 	tex_gold = load("res://assets/ui/altin.png")
 	tex_sp[Sp.GOLD] = tex_gold
@@ -329,7 +334,8 @@ func _ready() -> void:
 						continue
 					if rt_quiet():
 						errs += _verify_board()
-					var acts := best_actions(6)
+					var qm := quick_move()
+					var acts := [] if qm.is_empty() else [qm]
 					for act in acts:
 						var ok: bool = rt_still(act["a"]) and (act["kind"] == "tap" or rt_still(act["b"]))
 						if ok:
@@ -339,6 +345,7 @@ func _ready() -> void:
 								player_tap(act["a"])
 							acts_done += 1
 							break
+				print("RTSIM kare: en uzun %.1f ms, 4 ms ustu %d kez" % [tick_max / 1000.0, tick_slow])
 				print("RTSIM seviye %d: bitti=%s kazandi=%s hamle_kaldi=%d eylem=%d hata=%d sure=%.1f" % [lv, game_over, _all_goals_done() or gold_level, moves_left, acts_done, errs, (Time.get_ticks_msec() - t0) / 1000.0])
 				get_tree().quit()
 				return
@@ -416,6 +423,37 @@ func _ready() -> void:
 					await _wait(0.2)
 					if i >= 14:
 						await _snap(bp.replace(".png", "_%02d.png" % (i - 14)))
+				get_tree().quit()
+				return
+			if a == "--bench":
+				for lv in [2, 10, 13]:
+					start_level(lv, false, false)
+					while not rt_on:
+						await _wait(0.1)
+					var t := Time.get_ticks_usec()
+					for i in 10:
+						has_any_move()
+					var ba := (Time.get_ticks_usec() - t) / 10.0
+					t = Time.get_ticks_usec()
+					for i in 10:
+						quick_move()
+					print("quick_move %.0f us" % ((Time.get_ticks_usec() - t) / 10.0))
+					t = Time.get_ticks_usec()
+					for i in 100:
+						find_groups()
+					var fg := (Time.get_ticks_usec() - t) / 100.0
+					t = Time.get_ticks_usec()
+					for i in 100:
+						rt_quiet()
+					var rq := (Time.get_ticks_usec() - t) / 100.0
+					t = Time.get_ticks_usec()
+					for i in 100:
+						_rt_gravity()
+					var rg := (Time.get_ticks_usec() - t) / 100.0
+					t = Time.get_ticks_usec()
+					for i in 10:
+						_verify_board()
+					print("BENCH seviye %d: has_any_move %.0f us, find_groups %.0f us, rt_quiet %.0f us, rt_gravity %.0f us" % [lv, ba, fg, rq, rg])
 				get_tree().quit()
 				return
 			if a.begins_with("--fx-shot="):
@@ -684,7 +722,6 @@ func start_level(n: int, with_tutorial := true, with_tip := true) -> void:
 		# Yükleme ekranı, sonra tahta ve arayüz kayarak gelir.
 		var tip := TipScreen.show_for(top_layer, n)
 		_intro_prepare()
-		load("res://assets/ui/kutlama.png")
 		position = Vector2(0, get_viewport_rect().size.y)
 		hud_top.position.y = inset_top - 6.0 - hud_h - 80
 		booster_slots.modulate.a = 0.0
@@ -704,6 +741,7 @@ func start_level(n: int, with_tutorial := true, with_tip := true) -> void:
 			Progress.mark_seen("ob_" + ob)
 			await ObstacleIntro.show_for(top_layer, ob).closed
 	busy = false
+	_prewarm_fx()
 	rt_start()
 	if not tut_steps.is_empty() and not test_mode:
 		next_tutorial_step()
@@ -761,7 +799,7 @@ func _fill_random() -> void:
 						picked = t
 						break
 				color[x][y] = picked
-		if find_groups().is_empty() and not best_actions(1).is_empty():
+		if find_groups().is_empty() and has_any_move():
 			return
 
 
@@ -930,6 +968,12 @@ func _make_piece_node(c: Vector2i, at: Vector2) -> Sprite2D:
 func _style_piece(s: Sprite2D, col: int, sp: int) -> void:
 	s.rotation = 0.0
 	s.modulate = Color.WHITE
+	var old := s.get_node_or_null("Prop")
+	if old:
+		old.queue_free()
+		old.name = "OldProp"
+	if sp == Sp.FIREFLY:
+		_add_prop(s, 0.7)
 	if sp == Sp.NONE:
 		s.texture = tex_tiles[col]
 	else:
@@ -1107,6 +1151,85 @@ func best_actions(limit := 999) -> Array:
 	return res
 
 
+## Hızlı kontrol: p karesinden geçen eşleşmenin büyüklüğü (0 = eşleşme yok). Yalnızca çevresine bakar.
+func _match_at(p: Vector2i) -> int:
+	if not is_matchable(p):
+		return 0
+	var t: int = color[p.x][p.y]
+	var h := 1
+	var q := p + Vector2i(-1, 0)
+	while is_matchable(q) and color[q.x][q.y] == t:
+		h += 1
+		q.x -= 1
+	q = p + Vector2i(1, 0)
+	while is_matchable(q) and color[q.x][q.y] == t:
+		h += 1
+		q.x += 1
+	var v := 1
+	q = p + Vector2i(0, -1)
+	while is_matchable(q) and color[q.x][q.y] == t:
+		v += 1
+		q.y -= 1
+	q = p + Vector2i(0, 1)
+	while is_matchable(q) and color[q.x][q.y] == t:
+		v += 1
+		q.y += 1
+	var n := 0
+	if h >= 3:
+		n += h
+	if v >= 3:
+		n += v
+	if n == 0:
+		for o in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]:
+			var b: Vector2i = p + o
+			var ok := true
+			for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+				var r: Vector2i = b + d
+				if not (is_matchable(r) and color[r.x][r.y] == t):
+					ok = false
+					break
+			if ok:
+				return 4
+	return n
+
+
+## Hızlı hamle arama: en iyi (en büyük eşleşme) hamleyi ya da ilk bulunanı döndürür. Boş = hamle yok.
+func quick_move(first_only := false) -> Dictionary:
+	var best := {}
+	var best_s := 0
+	for x in COLS:
+		for y in ROWS:
+			var a := Vector2i(x, y)
+			if not is_movable(a):
+				continue
+			if is_active_sp(special[x][y]):
+				if first_only:
+					return {"kind": "tap", "a": a}
+				if best_s < 6:
+					best_s = 6
+					best = {"kind": "tap", "a": a}
+			for d in [Vector2i(1, 0), Vector2i(0, 1)]:
+				var b: Vector2i = a + d
+				if not is_movable(b) or color[a.x][a.y] == color[b.x][b.y]:
+					continue
+				if is_active_sp(special[b.x][b.y]):
+					continue
+				_swap_data(a, b)
+				var sc := _match_at(a) + _match_at(b)
+				_swap_data(a, b)
+				if sc > 0:
+					if first_only:
+						return {"kind": "swap", "a": a, "b": b}
+					if sc > best_s:
+						best_s = sc
+						best = {"kind": "swap", "a": a, "b": b}
+	return best
+
+
+func has_any_move() -> bool:
+	return not quick_move(true).is_empty()
+
+
 func _sp_value(sp: int) -> float:
 	match sp:
 		Sp.ROCKET_H, Sp.ROCKET_V: return 10.0
@@ -1222,7 +1345,7 @@ func clear_selection() -> void:
 
 func player_swap(a: Vector2i, b: Vector2i) -> void:
 	if rt_on and not game_over:
-		if moves_left <= 0 or (tut_waiting and not _tut_allows_swap(a, b)):
+		if moves_left <= 0 or _all_goals_done() or (tut_waiting and not _tut_allows_swap(a, b)):
 			return
 		rt_swap(a, b)
 		return
@@ -1238,7 +1361,7 @@ func player_swap(a: Vector2i, b: Vector2i) -> void:
 
 func player_tap(c: Vector2i) -> void:
 	if rt_on and not game_over:
-		if moves_left <= 0 or not is_cell(c) or (tut_waiting and not _tut_allows_tap(c)):
+		if moves_left <= 0 or _all_goals_done() or not is_cell(c) or (tut_waiting and not _tut_allows_tap(c)):
 			return
 		rt_tap(c)
 		return
@@ -1386,7 +1509,7 @@ func settle(preferred: Array) -> void:
 		preferred = []
 	if combo >= 3 and not test_mode:
 		show_toast(tr(["COMBO_1", "COMBO_2", "COMBO_3"][mini(combo - 3, 2)]))
-	if not _all_goals_done() and best_actions(1).is_empty():
+	if not _all_goals_done() and not has_any_move():
 		# Altın bölümünde hamle kalmazsa tahtadaki paralar toplanır.
 		if gold_level:
 			var any := false
@@ -1405,7 +1528,7 @@ func settle(preferred: Array) -> void:
 			if not find_groups().is_empty():
 				await settle([])
 				return
-		if best_actions(1).is_empty():
+		if not has_any_move():
 			await shuffle_board()
 
 
@@ -1896,7 +2019,7 @@ func _fly_firefly(from: Vector2i, to: Vector2i, carry: int) -> void:
 		return
 	var s := Sprite2D.new()
 	s.texture = tex_sp[Sp.FIREFLY]
-	var b := base_scale() * 1.45
+	var b := base_scale() * 1.35
 	s.scale = b
 	s.z_index = 9
 	fx_root.add_child(s)
@@ -1907,8 +2030,10 @@ func _fly_firefly(from: Vector2i, to: Vector2i, carry: int) -> void:
 	var mid := (p0 + p2) * 0.5
 	var perp := (p2 - p0).orthogonal().normalized() * side
 	var p1 := mid + perp * maxf(CELL * 1.5, p0.distance_to(p2) * 0.45) + Vector2(0, -CELL * 1.2)
+	_add_prop(s, 0.12)
 	var glow := Sprite2D.new()
 	glow.texture = tex_fx["glow"]
+	glow.material = fx_add
 	glow.modulate = Color(1.0, 0.9, 0.4, 0.7)
 	glow.scale = Vector2.ONE * CELL * 1.3 / 128.0
 	glow.show_behind_parent = true
@@ -1931,8 +2056,7 @@ func _fly_firefly(from: Vector2i, to: Vector2i, carry: int) -> void:
 		s.position = q
 		if dirv.length() > 0.5:
 			s.rotation = clampf(dirv.x * 0.02, -0.45, 0.45)
-		var flap := absf(sin(t * 40.0))
-		s.scale = Vector2(b.x * 1.2 * (0.75 + 0.25 * flap), b.y * 1.2)
+		s.position.y += sin(t * 30.0) * 3.0
 		if t - last_spark[0] > 0.06:
 			last_spark[0] = t
 			_spark_at(q, Color(1.0, 0.9, 0.45)), 0.0, 1.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -1955,6 +2079,47 @@ func _find_sp(sp: int) -> Vector2i:
 			if special[x][y] == sp:
 				return Vector2i(x, y)
 	return INVALID
+
+
+## Pervaneli Fener'in pervanesi: gövdenin tepesinde, önden görünüşte dönüyormuş gibi daralıp genişler.
+func _add_prop(s: Sprite2D, period: float) -> Sprite2D:
+	var p := Sprite2D.new()
+	p.name = "Prop"
+	p.texture = tex_prop
+	p.position = Vector2(0, -106)
+	p.scale = Vector2(1.05, 1.05)
+	s.add_child(p)
+	var tw := p.create_tween().set_loops()
+	tw.tween_method(func(ph: float):
+		if is_instance_valid(p):
+			p.scale.x = 1.05 * cos(ph), 0.0, TAU, period)
+	return p
+
+
+## İlk patlamada takılma olmasın: ışık eklemeli çizimi ve çizgi izini bir kez görünmez şekilde çizdirir.
+func _prewarm_fx() -> void:
+	if fast_mode:
+		return
+	var g := Sprite2D.new()
+	g.texture = tex_fx["glow"]
+	g.material = fx_add
+	g.modulate = Color(1, 1, 1, 0.01)
+	g.position = cell_pos(Vector2i(0, 0))
+	fx_root.add_child(g)
+	var l := Line2D.new()
+	l.points = PackedVector2Array([cell_pos(Vector2i(0, 0)), cell_pos(Vector2i(1, 0))])
+	var grad := Gradient.new()
+	l.gradient = grad
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.0))
+	curve.add_point(Vector2(1, 1.0))
+	l.width_curve = curve
+	l.material = fx_add
+	l.modulate = Color(1, 1, 1, 0.01)
+	fx_root.add_child(l)
+	await get_tree().create_timer(0.2).timeout
+	g.queue_free()
+	l.queue_free()
 
 
 ## Küçük sönen ışıltı (iz için).
@@ -2093,6 +2258,8 @@ var rt_was_active := false
 var rt_combo := 0
 var bonus_rt := false
 var shake_amt := 0.0
+var tick_max := 0
+var tick_slow := 0
 
 
 func rt_start() -> void:
@@ -2383,7 +2550,7 @@ func _rt_on_quiet() -> void:
 		busy = true
 		await _after_turn()
 		return
-	if best_actions(1).is_empty():
+	if not has_any_move():
 		rt_on = false
 		busy = true
 		await settle([])
@@ -2571,7 +2738,7 @@ func shuffle_board(by_booster := false) -> void:
 		cols.shuffle()
 		for i in cells.size():
 			color[cells[i].x][cells[i].y] = cols[i]
-		if find_groups().is_empty() and not best_actions(1).is_empty():
+		if find_groups().is_empty() and has_any_move():
 			ok = true
 			break
 	if not ok:
@@ -2672,7 +2839,7 @@ func _celebrate() -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(dim)
 	var hero := TextureRect.new()
-	hero.texture = load("res://assets/ui/kutlama.png")
+	hero.texture = tex_kutlama
 	hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	hero.size = Vector2(700, 1046)
@@ -2707,6 +2874,11 @@ func _celebrate() -> void:
 
 ## Havai fişek: renkli parıltılar dairesel saçılır.
 func _firework(parent: Control, at: Vector2, delay: float) -> void:
+	# Düğümler patlama anında oluşturulur; hepsi aynı karede yaratılıp takılma yapmasın.
+	await get_tree().create_timer(delay + 0.05).timeout
+	if not is_instance_valid(parent):
+		return
+	delay = 0.0
 	var cols := [Color("ffd23f"), Color("ff6a3d"), Color("4fc3ff"), Color("b066ff"), Color("6fd44a")]
 	var col: Color = cols.pick_random()
 	var n := 14
@@ -2840,7 +3012,14 @@ func _fly_star(from: Vector2, to: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	if rt_on and (not game_over or bonus_rt):
+		var t0 := Time.get_ticks_usec()
 		_rt_tick(delta)
+		var dt := Time.get_ticks_usec() - t0
+		tick_max = maxi(tick_max, dt)
+		if dt > 4000:
+			tick_slow += 1
+			if test_mode or OS.get_cmdline_user_args().size() > 0:
+				print("YAVAS KARE %.1f ms t=%.2f bitti=%s hedef=%s" % [dt / 1000.0, rt_time, game_over, _all_goals_done()])
 	if shake_amt > 0.2:
 		position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_amt
 		shake_amt *= exp(-delta * 14.0)
@@ -2864,10 +3043,9 @@ func reset_idle() -> void:
 
 
 func show_hint() -> void:
-	var acts := best_actions(1)
-	if acts.is_empty():
+	var a := quick_move()
+	if a.is_empty():
 		return
-	var a: Dictionary = acts[0]
 	var cells := [a["a"]]
 	if a.has("b"):
 		cells.append(a["b"])
@@ -3985,7 +4163,7 @@ func _refresh_booster_slots() -> void:
 
 
 func _on_booster_slot(k: String) -> void:
-	if busy or game_over:
+	if busy or game_over or _all_goals_done():
 		return
 	if gb_tut:
 		_close_gb_tutorial()
