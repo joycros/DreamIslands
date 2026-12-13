@@ -1,8 +1,6 @@
-## v0.7.0
-- Sade oyun alanı ve ince altın çerçeve; tek kat sis açık, çift kat koyu
-- Yeni üst bar (3 yıldız), turkuaz ve daha büyük alt butonlar
-- Yeni özel taşlar: tombul roket, siyah bomba, Uçan Top, Kâşif Küresi
-- Yeni güçlendiriciler: Çekiç, Zıpkın, Çapa, Sihirli Zar
-- Yeni roket, Uçan Top ve küre animasyonları, hareketli birleşimler
-- Güçlü kırılma efektleri (sandık, kavanoz, sis, taşlar, özel taşlar)
-- Yeni kalan hamle bonusu: kuyruklu yıldızlar, hepsi birlikte patlar
+## v0.7.1
+- Küre ışınında yıldız yerine beyaz parlama, turkuaz halka ve renkli ışık noktaları
+- Özel taşa dönüşmede kart gibi dönme ve ışık süpürmesi
+- Küre + taş: taşlar parlayıp titrer, sonra çift halkayla patlar
+- Uçan Top taşıdığı özel taş için en çok hedef olan yere iner (nişangâh + iniş dalgası)
+- Daha büyük ve ortalanmış oyun alanı
