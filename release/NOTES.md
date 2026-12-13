@@ -1,5 +1,5 @@
-## Dream Islands: Lantern Quest v0.6.5
+## Dream Islands: Lantern Quest v0.6.6
 
-- İki parçalı tahtalarda (6. bölüm gibi) alt parçaya taşlar üst parçadan geliyor
-- Bazen yan yana gelen 3 taşın patlamaması düzeltildi (kilidi açılan ya da yerinde beliren taşlar artık kontrol ediliyor)
-- Üstteki yıldız çubuğunun dolgusu oluğa tam oturuyor
+- Yükleme ekranındaki ipucu kartları yeniden düzenlendi: başlık, taşlar, ok, özel taş ve yazı üst üste binmiyor, ekranın ortasında
+- Yeni taşlar her zaman yukarıdan düşerek geliyor, hiçbir yerde yerinde belirmiyor
+- Güçlendiricinin açıldığı bölüm (12, 15, 17, 19) bitince ana sayfada "Hediye! x3" penceresi çıkıyor; daha önce geçilmiş bölümlerin hediyesi de veriliyor
