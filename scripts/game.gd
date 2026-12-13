@@ -403,6 +403,21 @@ func _ready() -> void:
 					await _snap(cp.replace(".png", "_%02d.png" % i))
 				get_tree().quit()
 				return
+			if a.begins_with("--bonus-shot="):
+				var bp := a.substr(13)
+				start_level(2, false, false)
+				while not rt_on:
+					await _wait(0.1)
+				for k in goals.keys():
+					goals[k] = 0
+				moves_left = 12
+				rt_was_active = true
+				for i in 30:
+					await _wait(0.2)
+					if i >= 14:
+						await _snap(bp.replace(".png", "_%02d.png" % (i - 14)))
+				get_tree().quit()
+				return
 			if a.begins_with("--fx-shot="):
 				var xp := a.substr(10)
 				start_level(7, false, false)
@@ -668,6 +683,8 @@ func start_level(n: int, with_tutorial := true, with_tip := true) -> void:
 	if with_tip and not test_mode:
 		# Yükleme ekranı, sonra tahta ve arayüz kayarak gelir.
 		var tip := TipScreen.show_for(top_layer, n)
+		_intro_prepare()
+		load("res://assets/ui/kutlama.png")
 		position = Vector2(0, get_viewport_rect().size.y)
 		hud_top.position.y = inset_top - 6.0 - hud_h - 80
 		booster_slots.modulate.a = 0.0
@@ -818,15 +835,26 @@ func _add_chain_node(c: Vector2i) -> void:
 	chain_node[c.x][c.y] = s
 
 
+## Taşları tahtanın üstüne (görünmez yere) taşır; düşüş _intro_drop ile başlar.
+func _intro_prepare() -> void:
+	for x in COLS:
+		for y in ROWS:
+			var n: Sprite2D = piece_node[x][y]
+			if n and not n.has_meta("intro"):
+				n.set_meta("intro", true)
+				n.position = cell_pos(Vector2i(x, y)) - Vector2(0, ROWS * CELL)
+
+
 func _intro_drop() -> void:
+	_intro_prepare()
 	var wait := 0.0
 	for x in COLS:
 		for y in ROWS:
 			var n: Sprite2D = piece_node[x][y]
 			if n == null:
 				continue
-			var target := n.position
-			n.position = target - Vector2(0, ROWS * CELL)
+			n.remove_meta("intro")
+			var target := cell_pos(Vector2i(x, y))
 			var d := 0.03 * x + 0.035 * (ROWS - y)
 			var tw := n.create_tween()
 			tw.tween_interval(d)
@@ -2063,6 +2091,8 @@ var rt_jobs := 0           # süren patlama/uçuş işleri
 var rt_dirty := false      # eşleşme kontrolü gerekli
 var rt_was_active := false
 var rt_combo := 0
+var bonus_rt := false
+var shake_amt := 0.0
 
 
 func rt_start() -> void:
@@ -2346,7 +2376,7 @@ func _rt_on_quiet() -> void:
 	if rt_combo >= 3:
 		show_toast(tr(["COMBO_1", "COMBO_2", "COMBO_3"][mini(rt_combo - 3, 2)]))
 	rt_combo = 0
-	if game_over:
+	if game_over or bonus_rt:
 		return
 	if _all_goals_done() or moves_left <= 0:
 		rt_on = false
@@ -2747,18 +2777,41 @@ func _bonus_round() -> void:
 		var sp := Sp.BOMB if randf() < 0.3 else (Sp.ROCKET_H if randf() < 0.5 else Sp.ROCKET_V)
 		if not fast_mode:
 			_fly_star(src, global_cell_pos(c) - position)
-			await _wait(0.12)
+			await _wait(0.08)
 		special[c.x][c.y] = sp
 		color[c.x][c.y] = -1
 		_style_piece(piece_node[c.x][c.y], -1, sp)
 		if not fast_mode:
 			_pop_sprite(piece_node[c.x][c.y])
-			await _wait(0.06)
+			await _wait(0.03)
+	var sps := []
 	for x in COLS:
 		for y in ROWS:
 			if is_active_sp(special[x][y]) and not chain[x][y]:
-				_trigger_special(Vector2i(x, y), {})
-	await settle([])
+				sps.append(Vector2i(x, y))
+	if test_mode:
+		for c in sps:
+			_trigger_special(c, {})
+		await settle([])
+	else:
+		# Royal Match gibi: hepsi neredeyse aynı anda patlar, tahta bu sırada dolmaya devam eder.
+		await _wait(0.25)
+		bonus_rt = true
+		rt_start()
+		sps.shuffle()
+		var i := 0
+		for c in sps:
+			if is_active_sp(special[c.x][c.y]):
+				_trigger_special(c, {})
+			i += 1
+			if i % 4 == 0:
+				await _wait(0.04)
+		await get_tree().process_frame
+		while not rt_quiet():
+			await get_tree().process_frame
+		rt_on = false
+		bonus_rt = false
+		busy = true
 	bonus_skipping = false
 	if skip_lbl:
 		skip_lbl.queue_free()
@@ -2786,8 +2839,13 @@ func _fly_star(from: Vector2, to: Vector2) -> void:
 # ================================================================ ipucu
 
 func _process(delta: float) -> void:
-	if rt_on and not game_over:
+	if rt_on and (not game_over or bonus_rt):
 		_rt_tick(delta)
+	if shake_amt > 0.2:
+		position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_amt
+		shake_amt *= exp(-delta * 14.0)
+		if shake_amt <= 0.2:
+			position = Vector2.ZERO
 	if star_fill and not star_nodes.is_empty():
 		var target := float(gold_got if gold_level else score)
 		if absf(shown_score - target) > 0.5:
@@ -3063,12 +3121,10 @@ func _fx_puffs(at: Vector2) -> void:
 func _shake(power: float) -> void:
 	if fast_mode:
 		return
-	var tw := create_tween()
-	for i in 6:
-		var off := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * power * (1.0 - i / 6.0)
-		tw.tween_property(self, "position", off, 0.03)
-	tw.tween_property(self, "position", Vector2.ZERO, 0.04)
-	Settings.vibrate(int(power * 4))
+	# Sarsıntılar üst üste binmez; en güçlüsü geçerli olur, yumuşakça söner.
+	if power > shake_amt:
+		shake_amt = minf(power, 14.0)
+		Settings.vibrate(int(power * 4))
 
 
 ## Puf'un Işını: yukarıdan inen geniş altın ışık sütunu.
