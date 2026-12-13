@@ -1,25 +1,37 @@
 {
- "name": "Batık gemi",
- "moves": 26,
+ "name": "Bölüm 15",
+ "moves": 24,
  "colors": [
+  "alev",
   "yildiz",
   "kristal",
-  "yaprak",
-  "ay",
-  "alev"
+  "yaprak"
+ ],
+ "board": [
+  ".........",
+  ".........",
+  "VVBBBBBVV",
+  "VVBBBBBVV",
+  "VVBBBBBVV",
+  "VVBBBBBVV",
+  "VVBBBBBVV",
+  "VVVVVVVVV",
+  "VVVVVVVVV"
+ ],
+ "pieces": [
+  "241010042",
+  "421121124",
+  ".........",
+  ".........",
+  ".........",
+  ".........",
+  ".........",
+  ".........",
+  "........."
  ],
  "goals": {
-  "chain": 8,
-  "box": 12
+  "box": 25,
+  "jar": 38
  },
- "board": [
-  "........",
-  "..zzzz..",
-  "........",
-  "..zzzz..",
-  "........",
-  "........",
-  "C.C..C.C",
-  "BBBBBBBB"
- ]
+ "booster_tut": "isin"
 }

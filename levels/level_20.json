@@ -1,28 +1,36 @@
 {
- "name": "Ada muhafızı",
- "moves": 28,
+ "name": "Bölüm 20",
+ "moves": 20,
  "colors": [
+  "alev",
   "yildiz",
   "kristal",
-  "yaprak",
-  "ay",
-  "alev"
+  "yaprak"
  ],
- "goals": {
-  "box": 10,
-  "chain": 6,
-  "shadow": 15
- },
  "board": [
-  "....x....",
-  ".D..x..D.",
-  ".zCsxsCz.",
-  "..ssxss..",
-  "..ssxss..",
-  "xxx...xxx",
-  ".zC...Cz.",
-  "..sssss..",
-  ".B.B.B.B.",
-  "z.......z"
- ]
+  "xxGGGGGxx",
+  "xGGGGGGGx",
+  "GGGGGGGGG",
+  "GGGGLGGGG",
+  "GGGGLGGGG",
+  "GGGGGGGGG",
+  "GGGGGGGGG",
+  "xGGGGGGGx",
+  "xxGGGGGxx"
+ ],
+ "pieces": [
+  ".........",
+  ".........",
+  ".........",
+  ".........",
+  ".........",
+  ".........",
+  ".........",
+  ".........",
+  "........."
+ ],
+ "gold_level": true,
+ "goals": {
+  "gold": 0
+ }
 }

@@ -1,24 +1,35 @@
 {
- "name": "Derin gölge",
- "moves": 19,
+ "name": "Bölüm 16",
+ "moves": 25,
  "colors": [
+  "alev",
   "yildiz",
   "kristal",
-  "yaprak",
-  "ay",
-  "alev"
+  "yaprak"
+ ],
+ "board": [
+  "BBBBBBBBB",
+  "CbCCCCCbC",
+  "CCbCbCbCC",
+  "CCCbCbCCC",
+  "CCbCrCbCC",
+  "CCCbCbCCC",
+  "CCbCbCbCC",
+  "CbCCCCCbC",
+  "CCCCCCCCC"
+ ],
+ "pieces": [
+  ".........",
+  ".........",
+  ".........",
+  ".........",
+  ".........",
+  ".........",
+  ".........",
+  ".........",
+  "........."
  ],
  "goals": {
-  "shadow": 32
- },
- "board": [
-  "........",
-  "........",
-  "sSssssSs",
-  "........",
-  "........",
-  "sSssssSs",
-  "sSSssSSs",
-  "ssssssss"
- ]
+  "box": 64
+ }
 }

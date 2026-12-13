@@ -47,7 +47,13 @@ func _build(title: String, width: float, closable: bool) -> void:
 	body = VBoxContainer.new()
 	body.add_theme_constant_override("separation", 28)
 	panel.add_child(body)
-	body.add_child(UiKit.label(title, 60, Color.WHITE, 14))
+	# Başlık kurdeleye sığsın: uzun başlıklarda yazı küçülür.
+	var fs := 60
+	if title.length() > 13:
+		fs = maxi(40, int(60.0 * 13.0 / title.length()))
+	var tl := UiKit.label(title, fs, Color.WHITE, 14)
+	tl.custom_minimum_size = Vector2(0, 84)
+	body.add_child(tl)
 	if closable:
 		close_btn = UiKit.image_button("res://assets/ui/btn_kapat.png", Vector2(120, 120), close)
 		holder.add_child(close_btn)

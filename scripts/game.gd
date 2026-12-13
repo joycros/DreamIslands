@@ -13,7 +13,7 @@ const FALL_TICK := 0.06
 const HINT_DELAY := 5.0
 const BONUS_MAX := 12
 
-enum Sp { NONE, ROCKET_H, ROCKET_V, BOMB, FIREFLY, LANTERN }
+enum Sp { NONE, ROCKET_H, ROCKET_V, BOMB, FIREFLY, LANTERN, GOLD }
 
 const COLOR_KEYS := ["yildiz", "kristal", "yaprak", "ay", "alev"]
 const TILE_COLORS := [Color("ffd23f"), Color("4fc3ff"), Color("6fd44a"), Color("b066ff"), Color("ff6a3d")]
@@ -26,6 +26,10 @@ const SP_NAMES := {"rocket": [Sp.ROCKET_H, Sp.ROCKET_V], "bomb": [Sp.BOMB], "fir
 var tex_tiles: Array[Texture2D] = []
 var tex_sp := {}
 var tex_box: Array[Texture2D] = []
+var tex_jar: Texture2D
+var tex_gold: Texture2D
+var tex_karo: Array[Texture2D] = []
+var tex_fx := {}
 var tex_chain: Texture2D
 var tex_shadow: Texture2D
 var tex_fog: Array[Texture2D] = []
@@ -47,6 +51,10 @@ var valid := []
 var color := []
 var special := []
 var box := []
+var obst := []
+var start_empty := []
+var gold_level := false
+var gold_got := 0
 var chain := []
 var shadow := []
 var piece_node := []
@@ -76,6 +84,8 @@ var fast_mode := false
 var test_mode := false
 var integrity_errors := 0
 var moves_at_win := 0
+var bonus_skipping := false
+var extra_buys := 0
 var sim_input := false
 
 # Öğretici
@@ -104,7 +114,22 @@ var goal_checks := {}
 var bubble: PanelContainer
 var menu_btn: Control
 var booster_slots: Control
+var slot_size := 150.0
+var gb_nodes := {}
+## Seçili oyun içi güçlendirici ("" = yok). Seçiliyken tahtaya dokunmak onu kullanır.
+var booster_mode := ""
+var gb_tut: Control
 var hud_h := 300.0
+var hud_k := 0.33
+var hud_top: Control
+var top_layer: CanvasLayer
+var star_fill: NinePatchRect
+var star_x0 := 0.0
+var star_x1 := 1.0
+var star_nodes: Array = []
+var star_th: Array = [1, 2, 3]
+var stars_lit := 0
+var shown_score := 0.0
 var goal_icon_size := 96.0
 var game_menu: Control
 var bubble_label: Label
@@ -120,6 +145,12 @@ func _ready() -> void:
 	tex_sp[Sp.BOMB] = load("res://assets/specials/bomba.png")
 	tex_sp[Sp.FIREFLY] = load("res://assets/specials/atesbocegi.png")
 	tex_sp[Sp.LANTERN] = load("res://assets/specials/kure.png")
+	tex_gold = load("res://assets/ui/altin.png")
+	tex_sp[Sp.GOLD] = tex_gold
+	tex_jar = load("res://assets/obstacles/kavanoz.png")
+	tex_karo = [load("res://assets/board/karo_a.png"), load("res://assets/board/karo_b.png")]
+	for k in ["glow", "ring", "spark", "puff", "shard", "streak"]:
+		tex_fx[k] = load("res://assets/fx/%s.png" % k)
 	for i in 3:
 		tex_box.append(load("res://assets/obstacles/sandik%d.png" % (i + 1)))
 	tex_chain = load("res://assets/obstacles/zincir.png")
@@ -192,7 +223,7 @@ func _ready() -> void:
 				var path := a.substr(10)
 				Progress.current = 12
 				Progress.start_boosters = ["globe", "bomb", "rocket"]
-				start_level(12)
+				start_level(12, true, false)
 				await _wait(2.0)
 				await _snap(path.replace(".png", "_boost.png"))
 				_open_game_menu()
@@ -215,10 +246,69 @@ func _ready() -> void:
 				Progress.save_progress()
 				get_tree().quit()
 				return
+			if a.begins_with("--flow-shot="):
+				var fp := a.substr(12)
+				Progress.seen.clear()
+				Progress.current = 13
+				start_level(13, true, true)
+				await _wait(0.9)
+				await _snap(fp.replace(".png", "_tip.png"))
+				await _wait(2.6)
+				await _snap(fp.replace(".png", "_intro.png"))
+				for ch in top_layer.get_children():
+					ch.queue_free()
+				await _wait(0.5)
+				await _snap(fp.replace(".png", "_board.png"))
+				score = star_th[1] + 10
+				moves_at_win = 6
+				await _wait(1.0)
+				await _snap(fp.replace(".png", "_stars.png"))
+				_celebrate()
+				await _wait(0.8)
+				await _snap(fp.replace(".png", "_celebrate.png"))
+				await _wait(1.6)
+				_show_result()
+				await _wait(2.2)
+				await _snap(fp.replace(".png", "_result.png"))
+				for ch in hud_root.get_children():
+					if ch is UiPopup:
+						ch.queue_free()
+				_offer_moves()
+				await _wait(0.7)
+				await _snap(fp.replace(".png", "_offer.png"))
+				for ch in hud_root.get_children():
+					if ch is UiPopup:
+						ch.queue_free()
+				await _wait(0.2)
+				_show_lose()
+				await _wait(0.7)
+				await _snap(fp.replace(".png", "_lose.png"))
+				for ch in hud_root.get_children():
+					if ch is UiPopup:
+						ch.queue_free()
+				Progress.game_boosters = {"asa": 0, "isin": 2, "ok": 0, "ruzgar": 0}
+				start_level(19, false, false)
+				await _wait(2.0)
+				Progress.seen.erase("gb_ruzgar")
+				_maybe_gb_tutorial()
+				await _wait(0.8)
+				await _snap(fp.replace(".png", "_gbtut.png"))
+				_close_gb_tutorial()
+				Shop.buy_game_booster(hud_root, "asa", func(): pass)
+				await _wait(0.7)
+				await _snap(fp.replace(".png", "_buy.png"))
+				for ch in hud_root.get_children():
+					if ch is UiPopup:
+						ch.queue_free()
+				LevelStart.open(hud_root, 8, func(): pass)
+				await _wait(1.3)
+				await _snap(fp.replace(".png", "_l8.png"))
+				get_tree().quit()
+				return
 			if a.begins_with("--tut-shot="):
 				var parts := a.substr(11).split(":")
 				Progress.current = int(parts[0])
-				start_level(Progress.current)
+				start_level(Progress.current, true, false)
 				await _wait(2.5)
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png(parts[1])
@@ -353,12 +443,14 @@ func load_level_data(n: int) -> Dictionary:
 	return JSON.parse_string(f.get_as_text())
 
 
-func start_level(n: int, with_tutorial := true) -> void:
+func start_level(n: int, with_tutorial := true, with_tip := true) -> void:
 	level_num = n
 	level = load_level_data(n)
 	game_over = false
 	busy = false
 	score = 0
+	extra_buys = 0
+	Engine.time_scale = 1.0 if not test_mode else Engine.time_scale
 	selected = INVALID
 	press_cell = INVALID
 	activation_queue.clear()
@@ -392,6 +484,10 @@ func start_level(n: int, with_tutorial := true) -> void:
 	color = _grid(-1)
 	special = _grid(Sp.NONE)
 	box = _grid(0)
+	obst = _grid("")
+	start_empty = _grid(false)
+	gold_level = bool(level.get("gold_level", false))
+	gold_got = 0
 	chain = _grid(false)
 	shadow = _grid(0)
 	piece_node = _grid(null)
@@ -400,6 +496,7 @@ func start_level(n: int, with_tutorial := true) -> void:
 
 	var b: Array = level.get("board", [])
 	var fixed: Array = level.get("pieces", [])
+	var fog: Array = level.get("fog", [])
 	for y in ROWS:
 		for x in COLS:
 			var ch := "."
@@ -407,9 +504,13 @@ func start_level(n: int, with_tutorial := true) -> void:
 				ch = b[y][x]
 			match ch:
 				"x": valid[x][y] = false
-				"B": box[x][y] = 1
-				"C": box[x][y] = 2
-				"D": box[x][y] = 3
+				"B", "C", "D":
+					box[x][y] = "BCD".find(ch) + 1
+					obst[x][y] = "box"
+				"V":
+					box[x][y] = 1
+					obst[x][y] = "jar"
+				"G": special[x][y] = Sp.GOLD
 				"s": shadow[x][y] = 1
 				"S": shadow[x][y] = 2
 				"z": chain[x][y] = true
@@ -418,8 +519,13 @@ func start_level(n: int, with_tutorial := true) -> void:
 				"b": special[x][y] = Sp.BOMB
 				"f": special[x][y] = Sp.FIREFLY
 				"L": special[x][y] = Sp.LANTERN
-			if y < fixed.size() and x < fixed[y].length() and fixed[y][x] in "01234":
-				color[x][y] = int(fixed[y][x])
+			if y < fixed.size() and x < fixed[y].length():
+				if fixed[y][x] in "01234":
+					color[x][y] = int(fixed[y][x])
+				elif fixed[y][x] == "-":
+					start_empty[x][y] = true
+			if y < fog.size() and x < fog[y].length() and valid[x][y]:
+				shadow[x][y] = int(fog[y][x])
 
 	# Her sütunda, üstü boş (tahta dışı) olan her geçerli kare yeni taş üretir.
 	# Böylece ayrık parçalı tahtaların alt parçaları da beslenir.
@@ -435,6 +541,8 @@ func start_level(n: int, with_tutorial := true) -> void:
 	_place_start_boosters()
 	_build_board_nodes()
 	_build_goal_hud()
+	_build_booster_slots()
+	_setup_stars()
 	update_hud()
 	_layout()
 	queue_redraw()
@@ -443,12 +551,34 @@ func start_level(n: int, with_tutorial := true) -> void:
 	tut_index = -1
 	_hide_tutorial()
 	busy = true
+	if with_tip and not test_mode:
+		# Yükleme ekranı, sonra tahta ve arayüz kayarak gelir.
+		var tip := TipScreen.show_for(top_layer, n)
+		position = Vector2(0, get_viewport_rect().size.y)
+		hud_top.position.y = inset_top - 6.0 - hud_h - 80
+		booster_slots.modulate.a = 0.0
+		menu_btn.modulate.a = 0.0
+		await tip.close_after(1.5)
+		var tw := create_tween().set_parallel()
+		tw.tween_property(self, "position:y", 0.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(hud_top, "position:y", inset_top - 6.0, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.1)
+		tw.tween_property(booster_slots, "modulate:a", 1.0, 0.3).set_delay(0.25)
+		tw.tween_property(menu_btn, "modulate:a", 1.0, 0.3).set_delay(0.25)
+		await tw.finished
 	await _intro_drop()
+	if not test_mode:
+		_goal_sparkle()
+		var ob: String = level.get("intro_obstacle", "")
+		if ob != "" and not Progress.was_seen("ob_" + ob):
+			Progress.mark_seen("ob_" + ob)
+			await ObstacleIntro.show_for(top_layer, ob).closed
 	busy = false
 	if not tut_steps.is_empty() and not test_mode:
 		next_tutorial_step()
 	elif not test_mode and level.has("intro"):
 		show_toast(tr(level["intro"]), 1.6)
+	elif not test_mode:
+		_maybe_gb_tutorial()
 
 
 ## Giriş penceresinde seçilen güçlendiricileri rastgele sıradan taşların yerine koyar.
@@ -483,12 +613,12 @@ func _fill_random() -> void:
 	for attempt in 300:
 		for x in COLS:
 			for y in ROWS:
-				if fixed[x][y] or not valid[x][y] or box[x][y] > 0 or special[x][y] != Sp.NONE:
+				if fixed[x][y] or not valid[x][y] or box[x][y] > 0 or special[x][y] != Sp.NONE or start_empty[x][y]:
 					continue
 				color[x][y] = -1
 		for x in COLS:
 			for y in ROWS:
-				if fixed[x][y] or not valid[x][y] or box[x][y] > 0 or special[x][y] != Sp.NONE:
+				if fixed[x][y] or not valid[x][y] or box[x][y] > 0 or special[x][y] != Sp.NONE or start_empty[x][y]:
 					continue
 				var options: Array = palette.duplicate()
 				options.shuffle()
@@ -544,13 +674,24 @@ func _build_board_nodes() -> void:
 				piece_node[x][y] = _make_piece_node(c, cell_pos(c))
 			if box[x][y] > 0:
 				var s := Sprite2D.new()
-				s.texture = tex_box[box[x][y] - 1]
-				s.scale = _scale_for(s.texture, 0.98)
+				s.texture = _obst_tex(c)
+				s.scale = _scale_for(s.texture, 0.98 if obst[x][y] == "box" else 0.92)
 				s.position = cell_pos(c)
 				cover_root.add_child(s)
 				box_node[x][y] = s
 			if chain[x][y]:
 				_add_chain_node(c)
+
+
+func _obst_tex(c: Vector2i) -> Texture2D:
+	if obst[c.x][c.y] == "jar":
+		return tex_jar
+	return tex_box[clampi(box[c.x][c.y], 1, 3) - 1]
+
+
+## Etkin özel taş mı (altın para patlamaz, sadece toplanır).
+func is_active_sp(sp: int) -> bool:
+	return sp != Sp.NONE and sp != Sp.GOLD
 
 
 func _add_chain_node(c: Vector2i) -> void:
@@ -784,7 +925,7 @@ func best_actions(limit := 999) -> Array:
 			var a := Vector2i(x, y)
 			if not is_movable(a):
 				continue
-			if special[x][y] != Sp.NONE:
+			if is_active_sp(special[x][y]):
 				res.append({"kind": "tap", "a": a, "score": 6 + _sp_value(special[x][y])})
 			for d in [Vector2i(1, 0), Vector2i(0, 1)]:
 				var b: Vector2i = a + d
@@ -792,8 +933,8 @@ func best_actions(limit := 999) -> Array:
 					continue
 				var spa: int = special[a.x][a.y]
 				var spb: int = special[b.x][b.y]
-				if spa != Sp.NONE or spb != Sp.NONE:
-					var sv := _sp_value(spa) + _sp_value(spb) + (25.0 if spa != Sp.NONE and spb != Sp.NONE else 0.0)
+				if is_active_sp(spa) or is_active_sp(spb):
+					var sv := _sp_value(spa) + _sp_value(spb) + (25.0 if is_active_sp(spa) and is_active_sp(spb) else 0.0)
 					res.append({"kind": "swap", "a": a, "b": b, "score": sv + 8.0})
 					continue
 				if color[a.x][a.y] == color[b.x][b.y]:
@@ -810,7 +951,9 @@ func best_actions(limit := 999) -> Array:
 						s += 2.5 * _obstacle_value(c)
 						for dd in DIRS4:
 							var n: Vector2i = c + dd
-							if is_cell(n) and box[n.x][n.y] > 0 and goals.get("box", 0) > 0:
+							if is_cell(n) and box[n.x][n.y] > 0 and goals.get(obst[n.x][n.y], 0) > 0:
+								s += 3.0
+							elif is_cell(n) and special[n.x][n.y] == Sp.GOLD:
 								s += 3.0
 				_swap_data(a, b)
 				if not groups.is_empty():
@@ -852,6 +995,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if test_mode and not sim_input:
 		return
 	if event is InputEventScreenTouch:
+		if event.pressed and bonus_skipping:
+			Engine.time_scale = 4.0
+			return
 		if event.pressed:
 			if tut_waiting and _tut_step().get("swap") == null and _tut_step().get("tap") == null:
 				next_tutorial_step()
@@ -865,7 +1011,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_handle_tap(press_cell)
 			press_cell = INVALID
 	elif event is InputEventScreenDrag:
-		if press_cell == INVALID or dragged:
+		if press_cell == INVALID or dragged or booster_mode != "":
 			return
 		var d: Vector2 = event.position - press_pos
 		if d.length() > CELL * 0.3:
@@ -878,10 +1024,14 @@ func _unhandled_input(event: InputEvent) -> void:
 func _handle_tap(c: Vector2i) -> void:
 	if busy or game_over:
 		return
+	if booster_mode != "":
+		if is_cell(c):
+			_use_booster(booster_mode, c)
+		return
 	if not is_movable(c):
 		clear_selection()
 		return
-	if special[c.x][c.y] != Sp.NONE and selected == INVALID:
+	if is_active_sp(special[c.x][c.y]) and selected == INVALID:
 		player_tap(c)
 		return
 	if selected == INVALID:
@@ -929,7 +1079,7 @@ func player_swap(a: Vector2i, b: Vector2i) -> void:
 
 
 func player_tap(c: Vector2i) -> void:
-	if busy or game_over or not is_movable(c) or special[c.x][c.y] == Sp.NONE:
+	if busy or game_over or not is_movable(c) or not is_active_sp(special[c.x][c.y]):
 		return
 	if tut_waiting and not _tut_allows_tap(c):
 		return
@@ -950,8 +1100,8 @@ func do_tap(c: Vector2i) -> void:
 func do_swap(a: Vector2i, b: Vector2i) -> void:
 	busy = true
 	stop_hint()
-	var spa: int = special[a.x][a.y]
-	var spb: int = special[b.x][b.y]
+	var spa: int = special[a.x][a.y] if is_active_sp(special[a.x][a.y]) else Sp.NONE
+	var spb: int = special[b.x][b.y] if is_active_sp(special[b.x][b.y]) else Sp.NONE
 	if spa != Sp.NONE and spb != Sp.NONE:
 		_hide_tutorial_overlay()
 		moves_left -= 1
@@ -1055,8 +1205,13 @@ func clear_groups(groups: Array, preferred: Array, combo: int) -> void:
 				var n: Vector2i = c + d
 				if is_cell(n) and box[n.x][n.y] > 0:
 					hit_boxes[n] = true
+				elif is_cell(n) and special[n.x][n.y] == Sp.GOLD:
+					hit_boxes[n] = true
 	for bc in hit_boxes.keys():
-		damage_box(bc)
+		if special[bc.x][bc.y] == Sp.GOLD:
+			collect_gold(bc)
+		else:
+			damage_box(bc)
 	await _wait(CLEAR_TIME)
 	for ns in new_specials:
 		var c: Vector2i = ns[0]
@@ -1152,7 +1307,11 @@ func damage_box(c: Vector2i) -> void:
 		spawn_burst(cell_pos(c), Color("c8874a"), 10)
 	if box[c.x][c.y] == 0:
 		box_node[c.x][c.y] = null
-		goal_hit("box", global_cell_pos(c), tex_box[0])
+		var kind: String = obst[c.x][c.y]
+		obst[c.x][c.y] = ""
+		goal_hit(kind, global_cell_pos(c), tex_jar if kind == "jar" else tex_box[0])
+		if kind == "jar" and not fast_mode:
+			_fx_shatter(cell_pos(c))
 		if n:
 			var tw := n.create_tween()
 			tw.tween_property(n, "scale", n.scale * 1.15, 0.06)
@@ -1160,13 +1319,32 @@ func damage_box(c: Vector2i) -> void:
 			tw.tween_callback(n.queue_free)
 	elif n:
 		var was: int = box[c.x][c.y] + 1
-		n.texture = tex_box[box[c.x][c.y] - 1]
+		n.texture = _obst_tex(c)
 		if not fast_mode:
 			_drop_plank(n, was == 3)
 		var tw := n.create_tween()
 		var s0 := n.scale
 		tw.tween_property(n, "scale", s0 * 0.88, 0.06)
 		tw.tween_property(n, "scale", s0, 0.1)
+
+
+## Altın para: yanında eşleşme ya da darbe olunca sayaca uçar.
+func collect_gold(c: Vector2i) -> void:
+	if special[c.x][c.y] != Sp.GOLD:
+		return
+	var n: Sprite2D = piece_node[c.x][c.y]
+	special[c.x][c.y] = Sp.NONE
+	color[c.x][c.y] = -1
+	piece_node[c.x][c.y] = null
+	decrease_shadow(c)
+	gold_got += 1
+	score += 50
+	goal_hit("gold", global_cell_pos(c), tex_gold)
+	if n:
+		var tw := n.create_tween()
+		tw.tween_property(n, "scale", n.scale * 1.25, 0.06)
+		tw.tween_property(n, "scale", Vector2.ZERO, 0.1)
+		tw.tween_callback(n.queue_free)
 
 
 ## Sandıktan kopan çapraz tahta: dönerek aşağı düşer ve kaybolur.
@@ -1197,6 +1375,9 @@ func hit_cell(c: Vector2i) -> void:
 	if chain[c.x][c.y]:
 		break_chain(c)
 		return
+	if special[c.x][c.y] == Sp.GOLD:
+		collect_gold(c)
+		return
 	if special[c.x][c.y] != Sp.NONE:
 		_trigger_special(c, {})
 		return
@@ -1210,6 +1391,9 @@ func hit_cell(c: Vector2i) -> void:
 func _trigger_special(c: Vector2i, extra: Dictionary) -> void:
 	var sp: int = special[c.x][c.y]
 	if sp == Sp.NONE:
+		return
+	if sp == Sp.GOLD:
+		collect_gold(c)
 		return
 	var n: Sprite2D = piece_node[c.x][c.y]
 	special[c.x][c.y] = Sp.NONE
@@ -1512,6 +1696,9 @@ func apply_gravity() -> void:
 				if is_empty_slot(s) and not moved.has(s):
 					color[x][sy] = palette.pick_random()
 					special[x][sy] = Sp.NONE
+					if gold_level and randf() < 0.14:
+						color[x][sy] = -1
+						special[x][sy] = Sp.GOLD
 					if sy == 0:
 						piece_node[x][sy] = _make_piece_node(s, cell_pos(s) - Vector2(0, CELL))
 					else:
@@ -1552,8 +1739,8 @@ func _move_piece(from: Vector2i, to: Vector2i) -> void:
 	piece_node[from.x][from.y] = null
 
 
-func shuffle_board() -> void:
-	if not test_mode:
+func shuffle_board(by_booster := false) -> void:
+	if not test_mode and not by_booster:
 		show_toast(tr("SHUFFLING"), 0.9)
 	var cells := []
 	var cols := []
@@ -1592,9 +1779,16 @@ func shuffle_board() -> void:
 # ================================================================ hedefler ve bitiş
 
 func goal_hit(key: String, from_global: Vector2, tex: Texture2D) -> void:
-	if not goals.has(key) or goals[key] <= 0:
+	if not goals.has(key):
 		return
-	goals[key] -= 1
+	if key == "gold":
+		goals[key] += 1
+	elif goals[key] <= 0:
+		return
+	else:
+		goals[key] -= 1
+		if not key in COLOR_KEYS:
+			score += 30
 	if fast_mode or not goal_icons.has(key):
 		update_hud()
 		return
@@ -1616,6 +1810,8 @@ func goal_hit(key: String, from_global: Vector2, tex: Texture2D) -> void:
 
 
 func _all_goals_done() -> bool:
+	if gold_level:
+		return false
 	for k in goals.keys():
 		if goals[k] > 0:
 			return false
@@ -1628,55 +1824,191 @@ func check_end() -> void:
 	if _all_goals_done():
 		game_over = true
 		moves_at_win = moves_left
+		if not test_mode:
+			await _celebrate()
 		await _bonus_round()
 		Progress.complete(level_num)
 		if not test_mode:
 			await _wait(0.3)
 			show_end(true)
-	elif moves_left <= 0:
+	elif moves_left <= 0 and gold_level:
 		game_over = true
+		moves_at_win = 0
+		Progress.complete(level_num)
 		if not test_mode:
 			await _wait(0.4)
-			show_end(false)
+			show_end(true)
+	elif moves_left <= 0:
+		if not test_mode:
+			game_over = true
+			await _wait(0.4)
+			_offer_moves()
+		else:
+			game_over = true
 
 
-## Kalan hamleler roket olur ve patlar.
+## "Bölüm Tamamlandı!": kâşif ve Puf zıplar, havai fişekler.
+func _celebrate() -> void:
+	var vs := get_viewport_rect().size
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_layer.add_child(root)
+	var dim := ColorRect.new()
+	dim.color = Color(0.05, 0.0, 0.15, 0.55)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(dim)
+	var hero := TextureRect.new()
+	hero.texture = load("res://assets/ui/kutlama.png")
+	hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hero.size = Vector2(700, 1046)
+	hero.position = Vector2(vs.x * 0.5 - 350, vs.y * 0.5 - 600)
+	hero.pivot_offset = hero.size * Vector2(0.5, 1.0)
+	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hero)
+	var title := UiKit.label(tr("LEVEL_DONE"), 108, Color("fff1a8"), 20, Color("5a1e00"))
+	title.position = Vector2(0, vs.y * 0.5 + 470)
+	title.size = Vector2(vs.x, 150)
+	title.pivot_offset = Vector2(vs.x * 0.5, 75)
+	root.add_child(title)
+	root.modulate.a = 0.0
+	hero.scale = Vector2(0.4, 0.4)
+	title.scale = Vector2(0.3, 0.3)
+	var tw := root.create_tween().set_parallel()
+	tw.tween_property(root, "modulate:a", 1.0, 0.2)
+	tw.tween_property(hero, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(title, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.15)
+	var jump := hero.create_tween().set_loops(3)
+	jump.tween_property(hero, "position:y", hero.position.y - 50, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	jump.tween_property(hero, "position:y", hero.position.y, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	for i in 6:
+		_firework(root, Vector2(randf_range(120, vs.x - 120), randf_range(vs.y * 0.12, vs.y * 0.45)), 0.22 * i)
+	Settings.vibrate(40)
+	await _wait(1.9)
+	var out := root.create_tween()
+	out.tween_property(root, "modulate:a", 0.0, 0.25)
+	out.tween_callback(root.queue_free)
+	await _wait(0.25)
+
+
+## Havai fişek: renkli parıltılar dairesel saçılır.
+func _firework(parent: Control, at: Vector2, delay: float) -> void:
+	var cols := [Color("ffd23f"), Color("ff6a3d"), Color("4fc3ff"), Color("b066ff"), Color("6fd44a")]
+	var col: Color = cols.pick_random()
+	var n := 14
+	for i in n:
+		var sp := TextureRect.new()
+		sp.texture = tex_fx["spark"]
+		sp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		sp.size = Vector2(54, 54)
+		sp.pivot_offset = sp.size * 0.5
+		sp.position = at - sp.size * 0.5
+		sp.modulate = Color(col.r, col.g, col.b, 0.0)
+		sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		parent.add_child(sp)
+		var ang := TAU * i / n
+		var dist := randf_range(150, 230)
+		var tw := sp.create_tween()
+		tw.tween_interval(delay)
+		tw.tween_property(sp, "modulate:a", 1.0, 0.01)
+		tw.tween_property(sp, "position", sp.position + Vector2(cos(ang), sin(ang)) * dist, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(sp, "modulate:a", 0.0, 0.6).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(sp, "rotation", PI, 0.6)
+	var g := TextureRect.new()
+	g.texture = tex_fx["glow"]
+	g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	g.size = Vector2(260, 260)
+	g.position = at - g.size * 0.5
+	g.modulate = Color(col.r, col.g, col.b, 0.0)
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(g)
+	var t2 := g.create_tween()
+	t2.tween_interval(delay)
+	t2.tween_property(g, "modulate:a", 0.9, 0.06)
+	t2.tween_property(g, "modulate:a", 0.0, 0.4)
+
+
+## Bonus tur: kalan her hamle tahtada bir rokete ya da bombaya dönüşür, sonra hepsi patlar.
+## Kalan her hamle ayrıca altın kazandırır. Ekrana dokunmak turu hızlandırır.
 func _bonus_round() -> void:
 	if moves_left <= 0:
 		return
-	if not test_mode:
-		show_toast(tr("BONUS"), 1.0)
-		await _wait(0.6)
 	busy = true
-	var n := mini(moves_left, BONUS_MAX)
-	for i in n:
+	var skip_lbl: Label
+	if not test_mode:
+		show_toast(tr("BONUS"), 0.9)
+		skip_lbl = UiKit.label(tr("TAP_TO_SKIP"), 46, Color("fff1a8"), 10)
+		skip_lbl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		skip_lbl.offset_top = -inset_bottom - 260
+		skip_lbl.offset_bottom = -inset_bottom - 190
+		hud_root.add_child(skip_lbl)
+		var bl := skip_lbl.create_tween().set_loops()
+		bl.tween_property(skip_lbl, "modulate:a", 0.4, 0.5)
+		bl.tween_property(skip_lbl, "modulate:a", 1.0, 0.5)
+		bonus_skipping = true
+		await _wait(0.7)
+	var src := moves_label.get_global_rect().get_center() - position
+	while moves_left > 0:
 		var cands := []
 		for x in COLS:
 			for y in ROWS:
 				if is_matchable(Vector2i(x, y)) and not chain[x][y]:
 					cands.append(Vector2i(x, y))
-		if cands.is_empty():
-			break
-		var c: Vector2i = cands.pick_random()
-		special[c.x][c.y] = Sp.ROCKET_H if randf() < 0.5 else Sp.ROCKET_V
-		color[c.x][c.y] = -1
-		_style_piece(piece_node[c.x][c.y], -1, special[c.x][c.y])
 		moves_left -= 1
 		score += 100
 		update_hud()
+		if cands.is_empty():
+			continue
+		var c: Vector2i = cands.pick_random()
+		var sp := Sp.BOMB if randf() < 0.3 else (Sp.ROCKET_H if randf() < 0.5 else Sp.ROCKET_V)
 		if not fast_mode:
-			await _wait(0.08)
+			_fly_star(src, global_cell_pos(c) - position)
+			await _wait(0.12)
+		special[c.x][c.y] = sp
+		color[c.x][c.y] = -1
+		_style_piece(piece_node[c.x][c.y], -1, sp)
+		if not fast_mode:
+			_pop_sprite(piece_node[c.x][c.y])
+			await _wait(0.06)
 	for x in COLS:
 		for y in ROWS:
-			if special[x][y] != Sp.NONE and not chain[x][y]:
+			if is_active_sp(special[x][y]) and not chain[x][y]:
 				_trigger_special(Vector2i(x, y), {})
 	await settle([])
+	bonus_skipping = false
+	if skip_lbl:
+		skip_lbl.queue_free()
+	Engine.time_scale = 1.0 if not test_mode else Engine.time_scale
 	busy = false
+
+
+## Hamle kutusundan tahtaya uçan parlak yıldız.
+func _fly_star(from: Vector2, to: Vector2) -> void:
+	var s := Sprite2D.new()
+	s.texture = tex_fx["spark"]
+	s.modulate = Color(1, 0.92, 0.5)
+	s.position = from
+	s.scale = Vector2(0.8, 0.8)
+	s.z_index = 20
+	add_child(s)
+	var mid := (from + to) * 0.5 + Vector2(randf_range(-160, 160), -120)
+	var tw := s.create_tween()
+	tw.tween_method(func(t: float):
+		s.position = from.lerp(mid, t).lerp(mid.lerp(to, t), t)
+		s.rotation = t * TAU, 0.0, 1.0, 0.12)
+	tw.tween_callback(s.queue_free)
 
 
 # ================================================================ ipucu
 
 func _process(delta: float) -> void:
+	if star_fill and not star_nodes.is_empty():
+		var target := float(score)
+		if absf(shown_score - target) > 0.5:
+			shown_score = lerpf(shown_score, target, minf(1.0, delta * 6.0))
+			_draw_star_bar()
 	if busy or game_over or press_cell != INVALID or test_mode or tut_waiting:
 		return
 	idle_time += delta
@@ -1876,6 +2208,78 @@ func spawn_burst(at: Vector2, col: Color, amount := 12) -> void:
 	p.finished.connect(p.queue_free)
 
 
+## Ekran sarsıntısı (tahta ve efektler birlikte titrer).
+func _shake(power: float) -> void:
+	if fast_mode:
+		return
+	var tw := create_tween()
+	for i in 6:
+		var off := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * power * (1.0 - i / 6.0)
+		tw.tween_property(self, "position", off, 0.03)
+	tw.tween_property(self, "position", Vector2.ZERO, 0.04)
+	Settings.vibrate(int(power * 4))
+
+
+## Puf'un Işını: yukarıdan inen geniş altın ışık sütunu.
+func _fx_puf_beam(c: Vector2i) -> void:
+	if fast_mode:
+		return
+	var s := Sprite2D.new()
+	s.texture = tex_fx["streak"]
+	s.rotation = PI / 2
+	s.position = cell_pos(c) - Vector2(0, CELL * 4)
+	s.scale = Vector2(CELL * 9 / 256.0, CELL * 5 / 64.0)
+	s.modulate = Color(1.0, 0.92, 0.5, 0.0)
+	s.z_index = 7
+	fx_root.add_child(s)
+	var tw := s.create_tween()
+	tw.tween_property(s, "modulate:a", 1.0, 0.15)
+	tw.tween_property(s, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(s.queue_free)
+	var p := Sprite2D.new()
+	p.texture = load(GB_TEX["isin"])
+	p.scale = Vector2.ONE * CELL * 1.6 / 256.0
+	p.position = cell_pos(c) - Vector2(0, CELL * 3.2)
+	p.z_index = 8
+	fx_root.add_child(p)
+	var tw2 := p.create_tween()
+	tw2.tween_property(p, "position:y", p.position.y + CELL * 0.6, 0.25).set_trans(Tween.TRANS_SINE)
+	tw2.tween_property(p, "modulate:a", 0.0, 0.25)
+	tw2.tween_callback(p.queue_free)
+
+
+## Kavanoz kırılınca cam parçaları saçılır.
+func _fx_shatter(at: Vector2) -> void:
+	for i in 7:
+		var s := Sprite2D.new()
+		s.texture = tex_fx["shard"]
+		s.modulate = Color("c9a2ff") if i % 2 == 0 else Color("f2e6ff")
+		var sc := CELL * randf_range(0.16, 0.26) / 128.0
+		s.scale = Vector2(sc, sc)
+		s.position = at
+		s.rotation = randf() * TAU
+		s.z_index = 6
+		fx_root.add_child(s)
+		var ang := randf_range(-PI, 0.0)
+		var v := Vector2(cos(ang), sin(ang)) * randf_range(CELL * 1.2, CELL * 2.6)
+		_fly_gravity(s, v, 0.6)
+
+
+## Yerçekimiyle uçan parça: önce fırlar, sonra düşer ve söner.
+func _fly_gravity(s: Node2D, v: Vector2, life: float) -> void:
+	var start := s.position
+	var spin := randf_range(-8.0, 8.0)
+	var g := CELL * 9.0
+	var tw := s.create_tween()
+	tw.tween_method(func(t: float):
+		if not is_instance_valid(s):
+			return
+		s.position = start + v * t + Vector2(0, 0.5 * g * t * t)
+		s.rotation += spin * 0.016
+		s.modulate.a = clampf(1.4 - t / life * 1.4 + 0.4, 0.0, 1.0), 0.0, life, life)
+	tw.tween_callback(s.queue_free)
+
+
 func _fx_rocket(c: Vector2i, horiz: bool) -> void:
 	if fast_mode:
 		return
@@ -1936,6 +2340,14 @@ func show_toast(text: String, hold := 0.6) -> void:
 	tw.tween_property(toast_label, "modulate:a", 0.0, 0.3)
 
 
+func _pop_sprite(n: Sprite2D) -> void:
+	if n == null:
+		return
+	var tw := n.create_tween()
+	tw.tween_property(n, "scale", base_scale() * 1.35, 0.08)
+	tw.tween_property(n, "scale", base_scale(), 0.12).set_trans(Tween.TRANS_BACK)
+
+
 func _pop(icon: Control) -> void:
 	if not is_instance_valid(icon):
 		return
@@ -1977,36 +2389,24 @@ func _draw() -> void:
 		return
 	var ci := get_canvas_item()
 	var gap := FRAME_GAP
-	# Tahta zemini: şeklin birleşimi, koyu ve opak.
+	# Tahta zemini: şeklin birleşimi, yumuşak lavanta.
 	var base := StyleBoxFlat.new()
-	base.bg_color = Color("130b2e")
+	base.bg_color = Color("7a68c0")
 	base.set_corner_radius_all(int(gap) + 6)
 	for x in COLS:
 		for y in ROWS:
 			if valid[x][y]:
 				base.draw(ci, Rect2(board_origin + Vector2(x * CELL, y * CELL), Vector2(CELL, CELL)).grow(gap))
-	# Kareler: iki tonlu yumuşak dama, kenarlara doğru hafif gölge.
-	var cell_box := StyleBoxFlat.new()
-	cell_box.set_corner_radius_all(int(CELL * 0.12))
-	var center := Vector2(COLS, ROWS) * 0.5
-	var max_d := center.length()
+	# Kareler: iki tonlu lavanta karo (dama).
 	for x in COLS:
 		for y in ROWS:
 			if not valid[x][y]:
 				continue
-			var r := Rect2(board_origin + Vector2(x * CELL + 2, y * CELL + 2), Vector2(CELL - 4, CELL - 4))
-			var d := (Vector2(x + 0.5, y + 0.5) - center).length() / max_d
-			var light := 1.0 - 0.22 * d * d
-			var col := Color("2b1d60") if (x + y) % 2 == 0 else Color("24184f")
-			match shadow[x][y]:
-				2: col = Color("0d0620")
-				1: col = Color("170c36")
-			cell_box.bg_color = Color(col.r * light, col.g * light, col.b * light)
-			cell_box.draw(ci, r)
+			var r := Rect2(board_origin + Vector2(x * CELL, y * CELL), Vector2(CELL, CELL))
+			draw_texture_rect(tex_karo[(x + y) % 2], r, false, Color(1.04, 1.04, 1.04))
 			if shadow[x][y] > 0:
-				# Sis karosu: kalın sis tam, ince sis yarı saydam.
-				var fr := r.grow(1)
-				draw_texture_rect(tex_fog[shadow[x][y] - 1], fr, false, Color(1, 1, 1, 0.55 if shadow[x][y] == 1 else 1.0))
+				# Sis: tek katlı, karonun üstünü kaplar.
+				draw_texture_rect(tex_fog[1], r.grow(-1), false)
 	_draw_frame(gap)
 
 
@@ -2152,25 +2552,30 @@ func make_button(text: String, bg: Color, _border: Color, size := Vector2(420, 1
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	top_layer = CanvasLayer.new()
+	top_layer.layer = 20
+	add_child(top_layer)
 	hud_root = Control.new()
 	hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(hud_root)
 
 	var vs := get_viewport_rect().size
-	var bar_tex: Texture2D = load("res://assets/ui/hud_bar.png")
+	var bar_tex: Texture2D = load("res://assets/ui/hud_bar2.png")
 	var bw := minf(vs.x - 16.0, 1064.0)
 	var k := bw / float(bar_tex.get_width())
+	hud_k = k
 	hud_h = bar_tex.get_height() * k
 	var top := Control.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.position = Vector2(round((vs.x - bw) * 0.5), inset_top - 6.0)
 	top.size = Vector2(bw, hud_h)
 	hud_root.add_child(top)
+	hud_top = top
 
 	# Portre: altın halkanın arkasında, daireye kırpılmış.
-	var ring_c := Vector2(236.5, 251.0) * k
-	var rr := 162.0 * k
+	var ring_c := Vector2(539.0, 574.5) * k
+	var rr := 375.0 * k
 	var clip := Panel.new()
 	var csb := StyleBoxFlat.new()
 	csb.bg_color = Color("4a24a0")
@@ -2188,52 +2593,97 @@ func _build_hud() -> void:
 	face.set_anchors_preset(Control.PRESET_FULL_RECT)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip.add_child(face)
+
+	# Yıldız çubuğu dolgusu (oluğun içinde, çerçevenin altında).
+	star_fill = NinePatchRect.new()
+	star_fill.texture = load("res://assets/ui/cubuk_dolgu.png")
+	star_fill.patch_margin_left = 30
+	star_fill.patch_margin_right = 30
+	star_fill.patch_margin_top = 20
+	star_fill.patch_margin_bottom = 20
+	star_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	star_x0 = 903.0 * k
+	star_x1 = 2904.0 * k
+	star_fill.position = Vector2(star_x0, 975.0 * k)
+	star_fill.size = Vector2(0, 56.0 * k)
+
 	var bar := TextureRect.new()
 	bar.texture = bar_tex
 	bar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bar.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(bar)
+	top.add_child(star_fill)
+
+	# Yıldız yuvaları (bölüme göre konumlanır) ve parlayan yıldızlar.
+	star_nodes.clear()
+	for i in 3:
+		var holder := Control.new()
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.size = Vector2(232, 248) * k
+		holder.pivot_offset = holder.size * 0.5
+		top.add_child(holder)
+		var sock := TextureRect.new()
+		sock.texture = load("res://assets/ui/yildiz_yuva.png")
+		sock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		sock.set_anchors_preset(Control.PRESET_FULL_RECT)
+		sock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sock.visible = i < 2
+		holder.add_child(sock)
+		var st := TextureRect.new()
+		st.name = "Star"
+		st.texture = load("res://assets/ui/yildiz.png")
+		st.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		st.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		st.set_anchors_preset(Control.PRESET_FULL_RECT)
+		st.offset_left = 20 * k
+		st.offset_right = -20 * k
+		st.offset_top = 22 * k
+		st.offset_bottom = -14 * k
+		st.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		st.visible = false
+		holder.add_child(st)
+		star_nodes.append(holder)
 
 	# Sekme yazıları
-	for t in [[tr("GOAL"), Rect2(557, 80, 391, 95)], [tr("MOVES"), Rect2(1102, 92, 208, 80)]]:
-		var tl := make_label(t[0], int(54 * k), Color.WHITE, 10)
+	for t in [[tr("GOAL"), Rect2(1290, 200, 920, 175)], [tr("MOVES"), Rect2(2570, 222, 488, 150)]]:
+		var tl := make_label(t[0], int(120 * k), Color.WHITE, 10)
 		tl.position = t[1].position * k
 		tl.size = t[1].size * k
 		top.add_child(tl)
 
 	# Hedefler (geniş krem kutu)
-	var well := Rect2(472, 191, 569, 161)
+	var well := Rect2(1089, 431, 1340, 383)
 	goal_row = HBoxContainer.new()
 	goal_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	goal_row.add_theme_constant_override("separation", int(40 * k))
+	goal_row.add_theme_constant_override("separation", int(70 * k))
 	goal_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	goal_row.position = well.position * k
 	goal_row.size = well.size * k
 	top.add_child(goal_row)
-	goal_icon_size = well.size.y * k * 0.78
+	goal_icon_size = well.size.y * k * 0.86
 
 	# Hamle (küçük krem kutu)
-	moves_label = make_label("", int(150 * k), Color("3a2470"), 0)
-	moves_label.position = Vector2(1090, 186) * k
-	moves_label.size = Vector2(237, 172) * k
+	moves_label = make_label("", int(270 * k), Color("3a2470"), 0)
+	moves_label.position = Vector2(2537, 446) * k
+	moves_label.size = Vector2(563, 366) * k
 	top.add_child(moves_label)
 
-	# Bölüm numarası: halkanın altında küçük şerit
+	# Bölüm numarası: halkanın altında şerit
 	var pill := PanelContainer.new()
 	var psb := make_panel_style(Color("5b3cc4"), GOLD, 30, 5)
 	psb.shadow_size = 0
 	psb.content_margin_top = 0
 	psb.content_margin_bottom = 2
-	psb.content_margin_left = 22
-	psb.content_margin_right = 22
+	psb.content_margin_left = 24
+	psb.content_margin_right = 24
 	pill.add_theme_stylebox_override("panel", psb)
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	level_label = make_label(tr("LEVEL_N") % 1, int(42 * k), Color.WHITE, 8)
+	level_label = make_label(tr("LEVEL_N") % 1, 40, Color.WHITE, 8)
 	pill.add_child(level_label)
 	var pc := CenterContainer.new()
-	pc.position = Vector2(ring_c.x - 160 * k, ring_c.y + rr - 26 * k)
-	pc.size = Vector2(320 * k, 60 * k)
+	pc.position = Vector2(ring_c.x - 170, ring_c.y + rr - 34)
+	pc.size = Vector2(340, 64)
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_child(pill)
 	top.add_child(pc)
@@ -2246,15 +2696,8 @@ func _build_hud() -> void:
 	slots.position = Vector2(34, by)
 	slots.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_root.add_child(slots)
-	for lv in [12, 15, 17, 19]:
-		var sc := UiKit.image_button("res://assets/ui/kilit_yuva.png", Vector2(slot, slot), func(): show_toast(tr("UNLOCK_AT") % lv, 1.4))
-		var sl := make_label(tr("SLOT_LEVEL") % lv, 36, Color("7a3a08"), 0)
-		sl.set_anchors_preset(Control.PRESET_FULL_RECT)
-		sl.offset_top = slot * 0.5
-		sl.offset_bottom = -slot * 0.16
-		sc.add_child(sl)
-		slots.add_child(sc)
 	booster_slots = slots
+	slot_size = slot
 	menu_btn = UiKit.image_button("res://assets/ui/btn_ayar.png", Vector2(slot, slot), _open_game_menu)
 	menu_btn.position = Vector2(vs.x - 34 - slot, by)
 	hud_root.add_child(menu_btn)
@@ -2279,6 +2722,255 @@ func _build_hud() -> void:
 	hud_root.add_child(toast_label)
 
 
+## Yıldız eşikleri bölüm dosyasından gelir; yuvalar eşiğe göre çubuğa yerleşir.
+func _setup_stars() -> void:
+	var th: Array = level.get("stars", [])
+	if th.size() != 3:
+		th = [1000, 3000, 6000]
+	star_th = [int(th[0]), int(th[1]), int(th[2])]
+	stars_lit = 0
+	shown_score = 0.0
+	var k := hud_k
+	var cy := 1003.0 * k
+	for i in 3:
+		var h: Control = star_nodes[i]
+		var x := star_x0 + (star_x1 - star_x0) * float(star_th[i]) / float(star_th[2])
+		if i == 2:
+			x = star_x1
+		h.position = Vector2(x, cy) - h.size * 0.5
+		h.scale = Vector2.ONE
+		h.get_node("Star").visible = false
+	_draw_star_bar()
+
+
+func _draw_star_bar() -> void:
+	var f := clampf(shown_score / float(star_th[2]), 0.0, 1.0)
+	var w := (star_x1 - star_x0) * f
+	star_fill.size.x = w
+	star_fill.visible = w > 8.0
+	var lit := 0
+	for i in 3:
+		if shown_score >= star_th[i]:
+			lit = i + 1
+	while stars_lit < lit:
+		var h: Control = star_nodes[stars_lit]
+		var st: Control = h.get_node("Star")
+		st.visible = true
+		if not fast_mode:
+			st.pivot_offset = st.size * 0.5
+			st.scale = Vector2(0.2, 0.2)
+			var tw := st.create_tween()
+			tw.tween_property(st, "scale", Vector2(1.35, 1.35), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(st, "scale", Vector2.ONE, 0.12)
+		stars_lit += 1
+
+
+## Kazanılan yıldız sayısı (kazanınca en az 1).
+func earned_stars() -> int:
+	var n := 1
+	for i in range(1, 3):
+		if score >= star_th[i]:
+			n = i + 1
+	return n
+
+
+# ================================================================ oyun içi güçlendiriciler
+
+const GB_TEX := {
+	"asa": "res://assets/ui/gc_asa.png",
+	"isin": "res://assets/ui/gc_isin.png",
+	"ok": "res://assets/ui/gc_ok.png",
+	"ruzgar": "res://assets/ui/gc_ruzgar.png",
+}
+
+
+func _build_booster_slots() -> void:
+	for ch in booster_slots.get_children():
+		ch.queue_free()
+	gb_nodes.clear()
+	booster_mode = ""
+	var slot := slot_size
+	for k in Progress.GAME_BOOSTERS:
+		var lv: int = Progress.GAME_BOOSTER_LEVEL[k]
+		if level_num < lv:
+			var sc := UiKit.image_button("res://assets/ui/kilit_yuva.png", Vector2(slot, slot), func(): show_toast(tr("UNLOCK_AT") % lv, 1.4))
+			var sl := make_label(tr("SLOT_LEVEL") % lv, 40, Color("7a3a08"), 0)
+			sl.set_anchors_preset(Control.PRESET_FULL_RECT)
+			sl.offset_top = slot * 0.48
+			sl.offset_bottom = -slot * 0.14
+			sc.add_child(sl)
+			booster_slots.add_child(sc)
+			continue
+		var c := Control.new()
+		c.custom_minimum_size = Vector2(slot, slot)
+		c.pivot_offset = Vector2(slot, slot) * 0.5
+		var disc := Panel.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("6a3fcf")
+		sb.border_color = Color("f3c35b")
+		sb.set_border_width_all(6)
+		sb.set_corner_radius_all(int(slot * 0.28))
+		sb.shadow_color = Color(0, 0, 0, 0.3)
+		sb.shadow_size = 6
+		sb.shadow_offset = Vector2(0, 5)
+		disc.add_theme_stylebox_override("panel", sb)
+		disc.set_anchors_preset(Control.PRESET_FULL_RECT)
+		disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_child(disc)
+		var icon := TextureRect.new()
+		icon.texture = load(GB_TEX[k])
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+		icon.offset_left = 12
+		icon.offset_top = 10
+		icon.offset_right = -12
+		icon.offset_bottom = -14
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_child(icon)
+		var badge := Panel.new()
+		badge.name = "Badge"
+		badge.position = Vector2(slot - 56, slot - 56)
+		badge.size = Vector2(66, 66)
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_child(badge)
+		var bl := UiKit.label("", 38, Color.WHITE, 8, Color("6e0a0a"))
+		bl.name = "Num"
+		bl.set_anchors_preset(Control.PRESET_FULL_RECT)
+		badge.add_child(bl)
+		UiKit.tactile_area(c, func(): _on_booster_slot(k))
+		booster_slots.add_child(c)
+		gb_nodes[k] = {"node": c, "style": sb, "badge": badge, "num": bl}
+	_refresh_booster_slots()
+
+
+func _refresh_booster_slots() -> void:
+	for k in gb_nodes.keys():
+		var d: Dictionary = gb_nodes[k]
+		var n: int = Progress.game_boosters.get(k, 0)
+		var bsb := StyleBoxFlat.new()
+		bsb.set_corner_radius_all(40)
+		bsb.border_color = Color.WHITE
+		bsb.set_border_width_all(4)
+		bsb.bg_color = Color("e0362c") if n > 0 else Color("3fbf2c")
+		d["badge"].add_theme_stylebox_override("panel", bsb)
+		d["num"].text = str(n) if n > 0 else "+"
+		var on: bool = booster_mode == k
+		d["style"].border_color = Color("7dff5a") if on else Color("f3c35b")
+		d["style"].bg_color = Color("8a5cf0") if on else Color("6a3fcf")
+		var node: Control = d["node"]
+		if on:
+			var tw := node.create_tween().set_loops()
+			tw.tween_property(node, "scale", Vector2(1.08, 1.08), 0.35)
+			tw.tween_property(node, "scale", Vector2.ONE, 0.35)
+			node.set_meta("pulse", tw)
+		elif node.has_meta("pulse"):
+			var tw: Tween = node.get_meta("pulse")
+			if tw and tw.is_valid():
+				tw.kill()
+			node.remove_meta("pulse")
+			node.scale = Vector2.ONE
+
+
+func _on_booster_slot(k: String) -> void:
+	if busy or game_over:
+		return
+	if gb_tut:
+		_close_gb_tutorial()
+	if booster_mode == k:
+		booster_mode = ""
+		_refresh_booster_slots()
+		return
+	if Progress.game_boosters.get(k, 0) <= 0:
+		Shop.buy_game_booster(hud_root, k, _refresh_booster_slots)
+		return
+	clear_selection()
+	if k == "ruzgar":
+		_use_booster(k, INVALID)
+		return
+	booster_mode = k
+	_refresh_booster_slots()
+	show_toast(tr("PICK_CELL"), 0.9)
+
+
+func _use_booster(k: String, c: Vector2i) -> void:
+	booster_mode = ""
+	Progress.game_boosters[k] = maxi(0, Progress.game_boosters.get(k, 0) - 1)
+	Progress.save_progress()
+	_refresh_booster_slots()
+	busy = true
+	stop_hint()
+	match k:
+		"asa":
+			_fx_ring(c, 0.8)
+			_shake(6.0)
+			hit_cell(c)
+		"isin":
+			_fx_puf_beam(c)
+			await _wait(0.25)
+			_fx_ring(c, 2.5)
+			_shake(12.0)
+			_hit_area(c, 2)
+		"ok":
+			_fx_rocket(c, true)
+			_fx_rocket(c, false)
+			hit_cell(c)
+			_hit_line(c, true)
+			_hit_line(c, false)
+		"ruzgar":
+			await shuffle_board(true)
+	await _wait(0.2)
+	await settle([])
+	await _after_turn()
+
+
+## Güçlendiricinin açıldığı bölümde: karartma, yuvaya ok, kâşif balonu. İlk kullanım bedava.
+func _maybe_gb_tutorial() -> void:
+	if gb_tut:
+		return
+	for k in Progress.GAME_BOOSTERS:
+		if Progress.GAME_BOOSTER_LEVEL[k] != level_num or Progress.was_seen("gb_" + k) or not gb_nodes.has(k):
+			continue
+		Progress.mark_seen("gb_" + k)
+		if Progress.game_boosters.get(k, 0) <= 0:
+			Progress.game_boosters[k] = 1
+			Progress.save_progress()
+		_refresh_booster_slots()
+		await get_tree().process_frame
+		var node: Control = gb_nodes[k]["node"]
+		gb_tut = Tutor.spotlight(hud_root, node.get_global_rect().grow(10), tr("GB_TUT_" + k.to_upper()), func(): _close_gb_tutorial())
+		return
+
+
+func _close_gb_tutorial() -> void:
+	if gb_tut and is_instance_valid(gb_tut):
+		gb_tut.queue_free()
+	gb_tut = null
+
+
+## Bölüm başında hedef kutusunda parıltı.
+func _goal_sparkle() -> void:
+	for k in goal_icons.keys():
+		var ic: Control = goal_icons[k]
+		ic.pivot_offset = ic.size * 0.5
+		var tw := ic.create_tween()
+		tw.tween_property(ic, "scale", Vector2(1.25, 1.25), 0.16).set_trans(Tween.TRANS_BACK)
+		tw.tween_property(ic, "scale", Vector2.ONE, 0.16)
+		var sp := Sprite2D.new()
+		sp.texture = tex_fx["spark"]
+		sp.position = ic.get_global_rect().get_center()
+		sp.scale = Vector2.ZERO
+		sp.modulate = Color(1, 0.95, 0.6)
+		sp.z_index = 30
+		add_child(sp)
+		sp.position -= position
+		var t2 := sp.create_tween()
+		t2.tween_property(sp, "scale", Vector2(1.4, 1.4), 0.2)
+		t2.parallel().tween_property(sp, "rotation", PI * 0.5, 0.45)
+		t2.tween_property(sp, "modulate:a", 0.0, 0.25)
+		t2.tween_callback(sp.queue_free)
+
+
 func _goal_texture(k: String) -> Texture2D:
 	if k in COLOR_KEYS:
 		return tex_tiles[COLOR_KEYS.find(k)]
@@ -2286,6 +2978,8 @@ func _goal_texture(k: String) -> Texture2D:
 		"box": return tex_box[0]
 		"chain": return tex_chain
 		"shadow": return tex_shadow
+		"jar": return tex_jar
+		"gold": return tex_gold
 	return tex_tiles[0]
 
 
@@ -2325,66 +3019,192 @@ func update_hud() -> void:
 	for k in goal_labels.keys():
 		var left: int = goals.get(k, 0)
 		var lbl: Label = goal_labels[k]
+		if k == "gold":
+			lbl.text = str(left)
+			goal_checks[k].visible = false
+			continue
 		lbl.text = " " if left <= 0 else str(left)
 		goal_checks[k].visible = left <= 0
 
 
 func show_end(won: bool) -> void:
-	if not won and not test_mode:
-		Progress.lose_life()
-	end_overlay = Control.new()
-	end_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	end_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	hud_root.add_child(end_overlay)
-	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.01, 0.1, 0.72)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	end_overlay.add_child(dim)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	end_overlay.add_child(center)
-	var panel := PanelContainer.new()
-	var sb := make_panel_style(Color(0.15, 0.09, 0.38, 1), GOLD, 50, 8)
-	sb.content_margin_left = 60
-	sb.content_margin_right = 60
-	sb.content_margin_top = 50
-	sb.content_margin_bottom = 56
-	panel.add_theme_stylebox_override("panel", sb)
-	center.add_child(panel)
-	var box_ := VBoxContainer.new()
-	box_.add_theme_constant_override("separation", 26)
-	panel.add_child(box_)
 	if won:
-		box_.add_child(make_label(tr("LEVEL_N") % level_num, 56, GOLD, 10))
-		box_.add_child(make_label(tr("WIN_TITLE"), 96, Color("fff1a8"), 16))
-		box_.add_child(make_label(tr("WIN_TEXT"), 42, Color.WHITE, 8))
-		var last := level_num >= Progress.LEVEL_COUNT
-		var next_btn := make_button(tr("BTN_SOON") if last else tr("BTN_CONTINUE"), Color("4cc93a"), Color("1d5410"), Vector2(520, 140), 52)
-		next_btn.pressed.connect(func():
-			if last:
-				go_menu()
-			else:
-				var nx := level_num + 1
-				LevelStart.open(hud_root, nx, func():
-					Progress.current = nx
-					start_level(nx)))
-		box_.add_child(_centered(next_btn))
+		_show_result()
 	else:
-		box_.add_child(make_label(tr("LOSE_TITLE"), 96, Color.WHITE, 16))
-		var parts := []
-		for k in goal_order:
-			if goals[k] > 0:
-				parts.append(str(goals[k]))
-		box_.add_child(make_label(tr("LOSE_TEXT"), 42, Color.WHITE, 8))
-		var retry := make_button(tr("BTN_RETRY"), Color("4cc93a"), Color("1d5410"), Vector2(520, 140), 52)
-		retry.pressed.connect(func():
-			LevelStart.open(hud_root, level_num, func(): start_level(level_num, false)))
-		box_.add_child(_centered(retry))
-	var menu_b := make_button(tr("BTN_MENU"), Color("5b3cc4"), Color("23125e"), Vector2(520, 120), 44)
-	menu_b.pressed.connect(go_menu)
-	box_.add_child(_centered(menu_b))
-	panel.modulate.a = 0.0
-	panel.create_tween().tween_property(panel, "modulate:a", 1.0, 0.25)
+		_show_lose()
+
+
+func _goal_summary(ticks: bool) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 40)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for k in goal_order:
+		if k == "gold":
+			continue
+		var item := LevelStart.goal_icon(k, goals[k], 120)
+		var lbl: Label = item.get_node("Count")
+		lbl.text = " " if goals[k] <= 0 else str(goals[k])
+		if ticks and goals[k] <= 0:
+			var chk := TextureRect.new()
+			chk.texture = tex_check
+			chk.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			chk.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			chk.position = Vector2(64, 64)
+			chk.size = Vector2(70, 70)
+			chk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			item.add_child(chk)
+		row.add_child(item)
+	return row
+
+
+## Sonuç penceresi: yıldızlar sırayla dolar, puan, hedefler, kazanılan altın, "Devam Et" -> ana sayfa.
+func _show_result() -> void:
+	var st := earned_stars()
+	var coins: int = gold_got if gold_level else Progress.WIN_COINS[st - 1] + moves_at_win * Progress.COINS_PER_MOVE
+	Progress.set_stars(level_num, st)
+	Progress.add_coins(coins)
+	var p := UiPopup.open(hud_root, tr("LEVEL_N") % level_num, 900, false)
+	var stars_row := HBoxContainer.new()
+	stars_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	stars_row.add_theme_constant_override("separation", 10)
+	stars_row.custom_minimum_size = Vector2(0, 230)
+	var star_tr := []
+	for i in 3:
+		var size := 230.0 if i == 1 else 180.0
+		var holder := Control.new()
+		holder.custom_minimum_size = Vector2(size, 230)
+		var sock := TextureRect.new()
+		sock.texture = load("res://assets/ui/yildiz_yuva.png")
+		sock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		sock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		sock.size = Vector2(size, size)
+		sock.position = Vector2(0, 0 if i == 1 else 40)
+		holder.add_child(sock)
+		var star := TextureRect.new()
+		star.texture = load("res://assets/ui/yildiz.png")
+		star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		star.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		star.size = Vector2(size, size) * 0.86
+		star.position = sock.position + Vector2(size, size) * 0.07 + Vector2(0, size * 0.03)
+		star.pivot_offset = star.size * 0.5
+		star.visible = false
+		holder.add_child(star)
+		stars_row.add_child(holder)
+		star_tr.append(star)
+	p.body.add_child(stars_row)
+	var score_l := UiKit.label(tr("SCORE") % 0, 54, Color("4a2a7a"), 0)
+	p.body.add_child(score_l)
+	if gold_level:
+		p.body.add_child(UiPopup.text(tr("GOLD_LEVEL_DONE") % gold_got, 44))
+	else:
+		p.body.add_child(UiPopup.centered(_goal_summary(true)))
+	var coin_row := HBoxContainer.new()
+	coin_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var ic := TextureRect.new()
+	ic.texture = load("res://assets/ui/altin.png")
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.custom_minimum_size = Vector2(90, 90)
+	coin_row.add_child(ic)
+	var coin_l := UiKit.label("+%d" % coins, 64, Color("ffd23f"), 12, Color("6a3a00"))
+	coin_row.add_child(coin_l)
+	p.body.add_child(coin_row)
+	var cont := UiKit.button(tr("BTN_CONTINUE"), "green", Vector2(560, 150), 56)
+	cont.pressed.connect(func():
+		p.close()
+		_after_result())
+	p.body.add_child(UiPopup.centered(cont))
+	await _wait(0.45)
+	for i in st:
+		var s_: TextureRect = star_tr[i]
+		s_.visible = true
+		s_.scale = Vector2(2.2, 2.2)
+		s_.modulate.a = 0.0
+		var tw := s_.create_tween().set_parallel()
+		tw.tween_property(s_, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(s_, "modulate:a", 1.0, 0.15)
+		Settings.vibrate(20)
+		await _wait(0.3)
+	var ct := score_l.create_tween()
+	ct.tween_method(func(v: int): score_l.text = tr("SCORE") % v, 0, score, 0.7)
+
+
+## Sonuçtan sonra: hediye varsa göster, sonra ana sayfa.
+func _after_result() -> void:
+	var gift := ""
+	if level_num == 12 and not Progress.was_seen("gift_asa"):
+		gift = "asa"
+	elif level_num == 17 and not Progress.was_seen("gift_ok"):
+		gift = "ok"
+	if gift != "":
+		Progress.mark_seen("gift_" + gift)
+		Progress.game_boosters[gift] = Progress.game_boosters.get(gift, 0) + 3
+		Progress.save_progress()
+		await _wait(0.3)
+		var g := UiPopup.open(hud_root, tr("GIFT_TITLE"), 820, false)
+		var icon := TextureRect.new()
+		icon.texture = load(GB_TEX[gift])
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size = Vector2(280, 280)
+		g.body.add_child(UiPopup.centered(icon))
+		g.body.add_child(UiKit.label(tr("BNAME_" + gift.to_upper()) + "  x3", 64, Color("ffd23f"), 12, Color("6a3a00")))
+		var ok := UiKit.button(tr("BTN_CLAIM"), "green", Vector2(500, 150), 54)
+		ok.pressed.connect(go_menu)
+		g.body.add_child(UiPopup.centered(ok))
+		return
+	go_menu()
+
+
+## Hamleler bitti: altınla +5 hamle teklifi. Kapatılırsa bölüm kaybedilir.
+func _offer_moves() -> void:
+	var price: int = Progress.PLUS_MOVES_PRICE[mini(extra_buys, 2)]
+	var p := UiPopup.open(hud_root, tr("OUT_OF_MOVES"), 900)
+	p.body.add_child(UiPopup.centered(_goal_summary(false)))
+	p.body.add_child(UiPopup.text(tr("PLUS_MOVES_TEXT"), 44))
+	p.body.add_child(UiPopup.centered(Shop.coin_balance()))
+	var bought := [false]
+	var btn := Shop.price_button("+5 " + tr("MOVES"), price, func():
+		if Progress.spend(price):
+			bought[0] = true
+			extra_buys += 1
+			moves_left += 5
+			game_over = false
+			update_hud()
+			p.close()
+		else:
+			Shop.not_enough(hud_root))
+	btn.custom_minimum_size = Vector2(460, 160)
+	p.body.add_child(UiPopup.centered(btn))
+	p.closed.connect(func():
+		if not bought[0]:
+			_show_lose())
+
+
+## Kaybetme penceresi: kırık kalp, -1 can, Tekrar Dene -> giriş penceresi, X -> ana sayfa.
+func _show_lose() -> void:
+	game_over = true
+	Progress.lose_life()
+	var p := UiPopup.open(hud_root, tr("LOSE_TITLE"), 880)
+	var heart := TextureRect.new()
+	heart.texture = load("res://assets/ui/kirik_kalp.png")
+	heart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	heart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	heart.custom_minimum_size = Vector2(220, 200)
+	p.body.add_child(UiPopup.centered(heart))
+	p.body.add_child(UiKit.label(tr("LIFE_LOST"), 50, Color("e0362c"), 0))
+	p.body.add_child(UiPopup.centered(_goal_summary(false)))
+	var retry := UiKit.button(tr("BTN_RETRY"), "green", Vector2(560, 150), 54)
+	var retrying := [false]
+	retry.pressed.connect(func():
+		retrying[0] = true
+		p.close()
+		LevelStart.open(hud_root, level_num, func(): start_level(level_num, false)))
+	p.body.add_child(UiPopup.centered(retry))
+	p.closed.connect(func():
+		if not retrying[0]:
+			go_menu())
 
 
 func _centered(c: Control) -> CenterContainer:
@@ -2556,6 +3376,7 @@ func _run_tests(args: PackedStringArray) -> void:
 			continue
 		var wins := 0
 		var left_sum := 0
+		var scores := []
 		for r in runs:
 			integrity_errors = 0
 			start_level(n, false)
@@ -2572,13 +3393,17 @@ func _run_tests(args: PackedStringArray) -> void:
 			while not game_over and guard < 200:
 				await _bot_turn()
 				guard += 1
-			if _all_goals_done():
+			if _all_goals_done() or (gold_level and game_over):
 				wins += 1
 				left_sum += moves_at_win
+				scores.append(score if not gold_level else gold_got)
 			elif runs <= 3 or only > 0:
 				print("  kaybetti, kalan hedef: ", goals)
 			total_err += integrity_errors
-		summary.append("seviye %2d: kazanma %d/%d  ort. kalan hamle %.1f" % [n, wins, runs, float(left_sum) / maxf(wins, 1)])
+		scores.sort()
+		var med: int = scores[scores.size() / 2] if not scores.is_empty() else 0
+		var p80: int = scores[int(scores.size() * 0.8)] if not scores.is_empty() else 0
+		summary.append("seviye %2d: kazanma %d/%d  ort. kalan hamle %.1f  puan medyan %d  p80 %d  min %d" % [n, wins, runs, float(left_sum) / maxf(wins, 1), med, p80, scores[0] if not scores.is_empty() else 0])
 		print(summary[-1])
 	print("TEST BİTTİ hata=%d" % total_err)
 	Engine.time_scale = 1.0

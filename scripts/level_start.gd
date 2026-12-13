@@ -11,6 +11,8 @@ const COLOR_TEX := {
 	"box": "res://assets/obstacles/sandik1.png",
 	"chain": "res://assets/obstacles/zincir.png",
 	"shadow": "res://assets/obstacles/golge.png",
+	"jar": "res://assets/obstacles/kavanoz.png",
+	"gold": "res://assets/ui/altin.png",
 }
 const BOOSTER_TEX := {
 	"globe": "res://assets/specials/kure.png",
@@ -63,8 +65,14 @@ static func open(parent: Node, n: int, on_play: Callable) -> UiPopup:
 	brow.alignment = BoxContainer.ALIGNMENT_CENTER
 	brow.add_theme_constant_override("separation", 40)
 	for k in Progress.BOOSTER_KEYS:
-		brow.add_child(_booster_slot(k, unlocked, chosen))
+		brow.add_child(_booster_slot(k, unlocked, chosen, func():
+			Shop.buy_booster(parent, k, false, func():
+				p.queue_free()
+				open(parent, n, on_play))))
 	p.body.add_child(brow)
+	if unlocked and n == Progress.BOOSTER_UNLOCK and not Progress.was_seen("start_boosters"):
+		Progress.mark_seen("start_boosters")
+		_booster_tutorial(p, brow)
 	if not unlocked:
 		p.body.add_child(UiPopup.text(tr_("BOOSTERS_LOCKED") % Progress.BOOSTER_UNLOCK, 34))
 
@@ -100,6 +108,8 @@ static func goal_icon(k: String, count: int, size: float) -> Control:
 	c.add_child(t)
 	var l := UiKit.label(str(count), maxi(int(size * 0.5), 30), Color.WHITE, maxi(int(size * 0.1), 8))
 	l.name = "Count"
+	if k == "gold":
+		l.text = ""
 	l.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	l.offset_left = -size * 0.9
 	l.offset_top = -size * 0.5
@@ -110,7 +120,20 @@ static func goal_icon(k: String, count: int, size: float) -> Control:
 	return c
 
 
-static func _booster_slot(k: String, unlocked: bool, chosen: Dictionary) -> Control:
+static func _booster_tutorial(p: UiPopup, brow: Control) -> void:
+	await p.get_tree().create_timer(0.55).timeout
+	if not is_instance_valid(brow):
+		return
+	var spot: Control
+	spot = Tutor.spotlight(p, brow.get_global_rect().grow(16), tr_("TUT_START_BOOSTERS"), func(): spot.queue_free())
+	for c in brow.get_children():
+		if c is Control:
+			c.gui_input.connect(func(e: InputEvent):
+				if e is InputEventMouseButton and not e.pressed and is_instance_valid(spot):
+					spot.queue_free())
+
+
+static func _booster_slot(k: String, unlocked: bool, chosen: Dictionary, on_buy: Callable) -> Control:
 	var size := 190.0
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(size, size)
@@ -164,11 +187,32 @@ static func _booster_slot(k: String, unlocked: bool, chosen: Dictionary) -> Cont
 	tick.visible = false
 	tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.add_child(tick)
-	if not unlocked or have <= 0:
-		c.modulate = Color(0.55, 0.55, 0.65)
-		if not unlocked:
-			badge.visible = false
+	if not unlocked:
+		icon.modulate = Color(0.45, 0.45, 0.55)
+		sb.bg_color = Color("4a3a7a")
+		badge.visible = false
+		var lock := TextureRect.new()
+		lock.texture = load("res://assets/ui/kilit_yuva.png")
+		lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		lock.set_anchors_preset(Control.PRESET_FULL_RECT)
+		lock.offset_left = 30
+		lock.offset_top = 22
+		lock.offset_right = -30
+		lock.offset_bottom = -38
+		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_child(lock)
+		var ll := UiKit.label(tr_("SLOT_LEVEL") % Progress.BOOSTER_UNLOCK, 40, Color("7a3a08"), 0)
+		ll.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ll.offset_top = size * 0.42
+		ll.offset_bottom = -size * 0.2
+		c.add_child(ll)
 		UiKit.tactile_area(c, func(): pass)
+		return c
+	if have <= 0:
+		bsb.bg_color = Color("3fbf2c")
+		bl.text = "+"
+		UiKit.tactile_area(c, on_buy)
 		return c
 	UiKit.tactile_area(c, func():
 		var on: bool = not chosen.get(k, false)
@@ -193,9 +237,11 @@ static func no_lives(parent: Node) -> UiPopup:
 	timer.autostart = true
 	timer.timeout.connect(upd)
 	p.add_child(timer)
-	var ok := UiKit.button(tr_("BTN_OK"), "green", Vector2(420, 140), 56)
-	ok.pressed.connect(p.close)
-	p.body.add_child(UiPopup.centered(ok))
+	p.body.add_child(UiPopup.centered(Shop.coin_balance()))
+	var refill := Shop.price_button(tr_("REFILL_LIVES"), Progress.REFILL_LIVES_PRICE, func():
+		Shop.refill_lives(parent, func(): p.close()))
+	refill.custom_minimum_size = Vector2(480, 160)
+	p.body.add_child(UiPopup.centered(refill))
 	return p
 
 

@@ -1,25 +1,36 @@
 {
- "name": "Ay ışığı",
- "moves": 15,
+ "name": "Bölüm 12",
+ "moves": 26,
  "colors": [
+  "alev",
   "yildiz",
   "kristal",
-  "yaprak",
-  "ay",
-  "alev"
+  "yaprak"
+ ],
+ "board": [
+  "BB..x..BB",
+  "BB.....BB",
+  "BB.....BB",
+  "BB.....BB",
+  "BB..B..BB",
+  "BBBBLBBBB",
+  "BBBBBBBBB",
+  "BBBBBBBBB",
+  "CCCCxCCCC"
+ ],
+ "pieces": [
+  "..44.44..",
+  "..14141..",
+  "..12021..",
+  "..40204..",
+  "..22.22..",
+  ".........",
+  ".........",
+  ".........",
+  "........."
  ],
  "goals": {
-  "shadow": 24,
-  "yaprak": 30
+  "box": 55
  },
- "board": [
-  "........",
-  "........",
-  ".ssssss.",
-  ".ssssss.",
-  ".ssssss.",
-  ".ssssss.",
-  "........",
-  "........"
- ]
+ "booster_tut": "asa"
 }

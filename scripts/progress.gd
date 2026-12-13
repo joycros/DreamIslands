@@ -12,8 +12,19 @@ const DEV_UNLOCK_ALL := true
 const MAX_LIVES := 5
 const LIFE_SECONDS := 1800
 ## Bölüm başı güçlendiricileri bu bölümden itibaren açılır.
-const BOOSTER_UNLOCK := 6
+const BOOSTER_UNLOCK := 8
 const BOOSTER_KEYS := ["globe", "bomb", "rocket"]
+## Oyun içi güçlendiriciler ve açıldıkları bölüm.
+const GAME_BOOSTERS := ["asa", "isin", "ok", "ruzgar"]
+const GAME_BOOSTER_LEVEL := {"asa": 12, "isin": 15, "ok": 17, "ruzgar": 19}
+## Ekonomi (altın).
+const START_COINS := 1000
+const WIN_COINS := [20, 35, 50]
+const COINS_PER_MOVE := 2
+const PLUS_MOVES_PRICE := [900, 1900, 2900]
+const REFILL_LIVES_PRICE := 900
+const START_BOOSTER_PRICE := [300, 800]
+const GAME_BOOSTER_PRICE := [400, 1100]
 
 var lives := MAX_LIVES
 ## Dolmakta olan canın sayılmaya başladığı an (Unix saniye). Canlar doluyken 0.
@@ -24,6 +35,13 @@ var start_boosters: Array = []
 ## Menü açılınca bu bölümün giriş penceresi açılsın (0 = açılmasın).
 var open_level_popup := 0
 
+var coins := START_COINS
+var game_boosters := {"asa": 0, "isin": 0, "ok": 0, "ruzgar": 0}
+## Bölüm başına en iyi yıldız ("3": 2 gibi).
+var stars := {}
+## Görülen tanıtım/öğretici ekranları.
+var seen := {}
+var player_id := ""
 var unlocked := 1
 var completed := {}
 var current := 1
@@ -33,6 +51,11 @@ var updated_at := 0
 
 func _ready() -> void:
 	load_progress()
+	if player_id == "":
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		player_id = "%04d-%04d-%04d" % [rng.randi_range(1000, 9999), rng.randi_range(0, 9999), rng.randi_range(0, 9999)]
+		save_progress()
 
 
 func _now() -> int:
@@ -78,6 +101,44 @@ func use_boosters(keys: Array) -> void:
 	save_progress()
 
 
+func add_coins(n: int) -> void:
+	coins = maxi(0, coins + n)
+	save_progress()
+
+
+## Altın yeterse harcar ve true döner.
+func spend(n: int) -> bool:
+	if coins < n:
+		return false
+	coins -= n
+	save_progress()
+	return true
+
+
+func refill_lives() -> void:
+	lives = MAX_LIVES
+	life_ts = 0
+	save_progress()
+
+
+func best_stars(n: int) -> int:
+	return int(stars.get(str(n), 0))
+
+
+func set_stars(n: int, s: int) -> void:
+	stars[str(n)] = maxi(best_stars(n), s)
+	save_progress()
+
+
+func was_seen(key: String) -> bool:
+	return seen.has(key)
+
+
+func mark_seen(key: String) -> void:
+	seen[key] = true
+	save_progress()
+
+
 func is_unlocked(n: int) -> bool:
 	return DEV_UNLOCK_ALL or n <= unlocked
 
@@ -108,6 +169,11 @@ func save_progress() -> void:
 			"lives": lives,
 			"life_ts": life_ts,
 			"boosters": boosters,
+			"coins": coins,
+			"game_boosters": game_boosters,
+			"stars": stars,
+			"seen": seen.keys(),
+			"player_id": player_id,
 		}))
 
 
@@ -131,4 +197,16 @@ func load_progress() -> void:
 	if typeof(bs) == TYPE_DICTIONARY:
 		for k in BOOSTER_KEYS:
 			boosters[k] = maxi(0, int(bs.get(k, boosters[k])))
+	coins = maxi(0, int(data.get("coins", START_COINS)))
+	var gb = data.get("game_boosters", {})
+	if typeof(gb) == TYPE_DICTIONARY:
+		for k in GAME_BOOSTERS:
+			game_boosters[k] = maxi(0, int(gb.get(k, 0)))
+	var st = data.get("stars", {})
+	if typeof(st) == TYPE_DICTIONARY:
+		stars = st
+	seen.clear()
+	for k in data.get("seen", []):
+		seen[str(k)] = true
+	player_id = str(data.get("player_id", ""))
 	refresh_lives()

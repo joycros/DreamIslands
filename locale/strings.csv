@@ -13,7 +13,7 @@ BONUS,Fener Şöleni!,Lantern Festival!
 TAP_TO_CONTINUE,(devam etmek için dokun),(tap to continue)
 WIN_TITLE,Tamamlandı!,Complete!
 WIN_TEXT,Adada bir fener daha yandı.,Another lantern lights up the island.
-LOSE_TITLE,Hamleler bitti,Out of moves
+LOSE_TITLE,Bölüm Başarısız,Level Failed
 LOSE_TEXT,Az kaldı! Bir kez daha dene.,So close! Try again.
 BTN_CONTINUE,Devam,Continue
 BTN_SOON,Yakında,Coming soon
@@ -50,3 +50,63 @@ BTN_GIVE_UP,Vazgeç,Give Up
 UNLOCK_AT,%d. bölümde açılır,Unlocks at level %d
 SLOT_LEVEL,B%d,L%d
 LANGUAGE_TITLE,Dil,Language
+BTN_SKIP,Atla,Skip
+BTN_CLAIM,Al,Claim
+BNAME_ASA,Fener Asası,Lantern Staff
+BNAME_ISIN,Puf'un Işını,Puf's Beam
+BNAME_OK,Kâşif Okları,Explorer Arrows
+BNAME_RUZGAR,Rüya Rüzgârı,Dream Wind
+BNAME_GLOBE,Kâşif Küresi,Explorer Globe
+BNAME_BOMB,Bomba,Bomb
+BNAME_ROCKET,Roket,Rocket
+BDESC_ASA,Seçtiğin tek bir taşı ya da engeli kırar.,Breaks any single piece or obstacle you pick.
+BDESC_ISIN,Seçtiğin yerin çevresindeki 5x5 alanı temizler.,Clears a 5x5 area around the spot you pick.
+BDESC_OK,Seçtiğin yerin hem satırını hem sütununu temizler.,Clears both the row and the column of the spot you pick.
+BDESC_RUZGAR,Tahtadaki bütün taşları karıştırır.,Shuffles all the pieces on the board.
+BDESC_GLOBE,Bölüme tahtada bir Kâşif Küresiyle başla.,Start the level with an Explorer Globe on the board.
+BDESC_BOMB,Bölüme tahtada bir bombayla başla.,Start the level with a bomb on the board.
+BDESC_ROCKET,Bölüme tahtada bir roketle başla.,Start the level with a rocket on the board.
+GB_TUT_ASA,"Yeni güçlendirici: Fener Asası! Dokun, sonra kırmak istediğin taşı seç.","New booster: Lantern Staff! Tap it, then pick a piece to break."
+GB_TUT_ISIN,"Yeni güçlendirici: Puf'un Işını! Dokun, sonra bir yer seç: çevresi temizlenir.","New booster: Puf's Beam! Tap it, then pick a spot to clear around it."
+GB_TUT_OK,Yeni güçlendirici: Kâşif Okları! Seçtiğin yerin satırı ve sütunu temizlenir.,New booster: Explorer Arrows! Clears the row and column of a spot.
+GB_TUT_RUZGAR,Yeni güçlendirici: Rüya Rüzgârı! Dokununca bütün taşlar karışır.,New booster: Dream Wind! Tap it to shuffle every piece.
+TUT_START_BOOSTERS,Artık bölüme güçlendiricilerle başlayabilirsin! Seçmek için dokun.,You can now start levels with boosters! Tap to pick.
+GIFT_TITLE,Hediye!,Gift!
+GOLD_LEVEL_DONE,%d altın topladın!,You collected %d coins!
+LEVEL_DONE,Bölüm Tamamlandı!,Level Complete!
+LIFE_LOST,-1 Can,-1 Life
+NO_COINS_TITLE,Altın Yetmiyor,Not Enough Coins
+NO_COINS_TEXT,Bölümleri geçerek altın kazanabilirsin.,Win levels to earn more coins.
+OB_NEW,Yeni engel!,New obstacle!
+OB_BOX,Sandık,Crate
+OB_BOX_TEXT,Sandığın yanında eşleşme yaparak onu kır!,Make matches next to the crate to break it!
+OB_FOG,Rüya Sisi,Dream Fog
+OB_FOG_TEXT,Sisin üstündeki taşları eşleştirerek sisi dağıt!,Match pieces on top of the fog to clear it!
+OB_JAR,Rüya Kavanozu,Dream Jar
+OB_JAR_TEXT,Kavanozun yanında eşleşme yaparak onu kır!,Make matches next to the jar to break it!
+OUT_OF_MOVES,Hamlen Bitti!,Out of Moves!
+PLUS_MOVES_TEXT,5 hamle daha alıp devam etmek ister misin?,Get 5 more moves and keep playing?
+PICK_CELL,Bir yer seç!,Pick a spot!
+REFILL_LIVES,Canları Doldur,Refill Lives
+SCORE,Puan: %d,Score: %d
+TAP_TO_SKIP,Atlamak için dokun,Tap to skip
+TIP_OR,YA DA,OR
+TIP_4,4 TAŞ,4 PIECES
+TIP_5,5 TAŞ,5 PIECES
+TIP_LT,L YA DA T,L OR T
+TIP_SQUARE,KARE,SQUARE
+TIP_ROCKET,ROKET,ROCKET
+TIP_BOMB,BOMBA,BOMB
+TIP_FIREFLY,ATEŞBÖCEĞİ,FIREFLY
+TIP_GLOBE,KÂŞİF KÜRESİ,EXPLORER GLOBE
+TIP_ROCKET_DIR,Roketin yönü rastgele!,The rocket's direction is random!
+TIP_COMBO,BİRLEŞTİR,COMBINE
+TIP_COMBO_TEXT,Roket + bomba = dev çapraz patlama!,Rocket + bomb = giant cross blast!
+TIP_GLOBE_GLOBE,İki küre = bütün tahta temizlenir!,Two globes = the whole board clears!
+TIP_PLUS_MOVES,Hamle bitiyorsa 5 hamle daha alabilirsin!,Running out of moves? You can get 5 more!
+SET_TITLE,Ayarlar,Settings
+SET_NOTIF,Bildirimler,Notifications
+SET_SAVE,İlerlemeyi Kaydet,Save Progress
+SET_SUPPORT,Destek,Support
+SET_PLAYER_ID,Oyuncu No,Player ID
+SET_COPIED,Kopyalandı!,Copied!
