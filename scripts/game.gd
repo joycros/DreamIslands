@@ -7,8 +7,8 @@ const MAX_CELL := 126.0
 const FRAME_GAP := 9.0
 const FRAME_K := 0.42
 const TILE_FILL := 0.88
-const SWAP_TIME := 0.14
-const CLEAR_TIME := 0.16
+const SWAP_TIME := 0.2
+const CLEAR_TIME := 0.24
 const FALL_TICK := 0.06
 const HINT_DELAY := 5.0
 const BONUS_MAX := 12
@@ -71,6 +71,8 @@ var board_size := Vector2(COLS * CELL, ROWS * CELL)
 var tex_frame: Texture2D
 var tex_joint: Texture2D
 var busy := false
+## Önceki hamle sürerken yapılan hamle: bekletilir, tahta durulunca hemen oynanır.
+var queued := {}
 var game_over := false
 var press_cell := INVALID
 var press_pos := Vector2.ZERO
@@ -305,6 +307,21 @@ func _ready() -> void:
 				LevelStart.open(hud_root, 8, func(): pass)
 				await _wait(1.3)
 				await _snap(fp.replace(".png", "_l8.png"))
+				get_tree().quit()
+				return
+			if a.begins_with("--anim-shot="):
+				var ap := a.substr(12)
+				start_level(3, false, false)
+				await _wait(2.5)
+				var acts := best_actions(1)
+				var act: Dictionary = acts[0]
+				if act["kind"] == "swap":
+					player_swap(act["a"], act["b"])
+				else:
+					player_tap(act["a"])
+				for i in 24:
+					await _wait(0.05)
+					await _snap(ap.replace(".png", "_%02d.png" % i))
 				get_tree().quit()
 				return
 			if a.begins_with("--fx-shot="):
@@ -1040,6 +1057,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _handle_tap(c: Vector2i) -> void:
+	if busy and not game_over and booster_mode == "" and is_cell(c) and is_active_sp(special[c.x][c.y]):
+		player_tap(c)
+		return
 	if busy or game_over:
 		return
 	if booster_mode != "":
@@ -1089,6 +1109,9 @@ func clear_selection() -> void:
 # ================================================================ hamleler
 
 func player_swap(a: Vector2i, b: Vector2i) -> void:
+	if busy and not game_over and not test_mode and booster_mode == "" and is_cell(a) and is_cell(b):
+		_queue_action({"kind": "swap", "a": a, "b": b, "na": piece_node[a.x][a.y], "nb": piece_node[b.x][b.y]})
+		return
 	if busy or game_over or not is_movable(a) or not is_movable(b):
 		return
 	if tut_waiting and not _tut_allows_swap(a, b):
@@ -1097,6 +1120,9 @@ func player_swap(a: Vector2i, b: Vector2i) -> void:
 
 
 func player_tap(c: Vector2i) -> void:
+	if busy and not game_over and not test_mode:
+		_queue_action({"kind": "tap", "a": c, "na": piece_node[c.x][c.y]})
+		return
 	if busy or game_over or not is_movable(c) or not is_active_sp(special[c.x][c.y]):
 		return
 	if tut_waiting and not _tut_allows_tap(c):
@@ -1158,14 +1184,26 @@ func do_swap(a: Vector2i, b: Vector2i) -> void:
 
 func _animate_swap(a: Vector2i, b: Vector2i) -> void:
 	var tw := create_tween().set_parallel()
-	for c in [a, b]:
+	var first := true
+	for c in [b, a]:
 		var s: Sprite2D = piece_node[c.x][c.y]
 		if s == null:
 			continue
 		s.scale = base_scale()
 		s.modulate = Color.WHITE
-		tw.tween_property(s, "position", cell_pos(c), SWAP_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		s.z_index = 2 if first else 1
+		tw.tween_property(s, "position", cell_pos(c), SWAP_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		# Sürüklenen taş öne çıkar ve yolda hafifçe büyür.
+		var k := 1.16 if first else 0.92
+		var st := s.create_tween()
+		st.tween_property(s, "scale", base_scale() * k, SWAP_TIME * 0.5).set_trans(Tween.TRANS_SINE)
+		st.tween_property(s, "scale", base_scale(), SWAP_TIME * 0.5).set_trans(Tween.TRANS_SINE)
+		first = false
 	await tw.finished
+	for c in [a, b]:
+		var s2: Sprite2D = piece_node[c.x][c.y]
+		if s2:
+			s2.z_index = 0
 
 
 func _after_turn() -> void:
@@ -1177,6 +1215,37 @@ func _after_turn() -> void:
 		tut_waiting = false
 		next_tutorial_step()
 	await check_end()
+	_run_queued()
+
+
+func _queue_action(q: Dictionary) -> void:
+	if q.get("na") == null:
+		return
+	queued = q
+	var n: Sprite2D = q["na"]
+	if is_instance_valid(n):
+		var tw := n.create_tween()
+		tw.tween_property(n, "scale", base_scale() * 1.12, 0.07)
+		tw.tween_property(n, "scale", base_scale(), 0.1)
+
+
+## Bekleyen hamle: taşlar hâlâ aynı yerdeyse hemen oynanır.
+func _run_queued() -> void:
+	if queued.is_empty() or busy or game_over:
+		queued = {}
+		return
+	var q := queued
+	queued = {}
+	var a: Vector2i = q["a"]
+	if not is_cell(a) or piece_node[a.x][a.y] != q["na"]:
+		return
+	if q["kind"] == "tap":
+		player_tap(a)
+		return
+	var b: Vector2i = q["b"]
+	if not is_cell(b) or piece_node[b.x][b.y] != q["nb"]:
+		return
+	player_swap(a, b)
 
 
 ## Tahta durulana kadar: patlamalar, düşme, eşleşmeler.
@@ -1309,7 +1378,12 @@ func clear_piece(c: Vector2i, combo := 1, merge_to := INVALID) -> void:
 		goal_hit(COLOR_KEYS[col], global_cell_pos(c), tex_tiles[col])
 		score += 10 * combo
 		if not fast_mode:
-			spawn_burst(cell_pos(c), TILE_COLORS[col])
+			var at := cell_pos(c)
+			var tex := tex_tiles[col]
+			var tc: Color = TILE_COLORS[col]
+			get_tree().create_timer(CLEAR_TIME * 0.4).timeout.connect(func():
+				spawn_burst(at, tc, 8)
+				_fx_fragments(at, tex, tc))
 	color[c.x][c.y] = -1
 	special[c.x][c.y] = Sp.NONE
 	piece_node[c.x][c.y] = null
@@ -1320,8 +1394,10 @@ func clear_piece(c: Vector2i, combo := 1, merge_to := INVALID) -> void:
 			tw.tween_property(n, "position", cell_pos(merge_to), CLEAR_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			tw.parallel().tween_property(n, "scale", base_scale() * 0.6, CLEAR_TIME)
 		else:
-			tw.tween_property(n, "scale", base_scale() * 1.2, CLEAR_TIME * 0.35)
-			tw.tween_property(n, "scale", Vector2.ZERO, CLEAR_TIME * 0.65).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+			tw.tween_property(n, "scale", base_scale() * 1.22, CLEAR_TIME * 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(n, "modulate", Color(1.7, 1.7, 1.7), CLEAR_TIME * 0.4)
+			tw.tween_property(n, "scale", Vector2.ZERO, CLEAR_TIME * 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+			tw.parallel().tween_property(n, "modulate:a", 0.0, CLEAR_TIME * 0.6)
 		tw.tween_callback(n.queue_free)
 
 
@@ -1478,9 +1554,9 @@ func _activate(a: Dictionary) -> void:
 		"cross":
 			_fx_rocket(c, true)
 			_fx_rocket(c, false)
-			_hit_line(c, true)
-			_hit_line(c, false)
-			await _wait(0.22)
+			_hit_line_wave(c, true)
+			await _hit_line_wave(c, false)
+			await _wait(0.15)
 			return
 		"rocket_bomb":
 			for o in [-1, 0, 1]:
@@ -1491,9 +1567,10 @@ func _activate(a: Dictionary) -> void:
 			await _wait(0.26)
 			return
 		"big_bomb":
+			await _bomb_charge(c, 1.6)
 			_fx_ring(c, 3.5)
-			_hit_area(c, 3)
-			await _wait(0.3)
+			await _hit_area_wave(c, 3)
+			await _wait(0.25)
 			return
 		"triple_firefly":
 			_hit_neighbors(c)
@@ -1503,13 +1580,15 @@ func _activate(a: Dictionary) -> void:
 			await _wait(0.5)
 			return
 		"lantern_all":
-			for x in COLS:
-				for y in ROWS:
-					_fx_beam(c, Vector2i(x, y))
-			await _wait(0.25)
-			for x in COLS:
-				for y in ROWS:
-					hit_cell(Vector2i(x, y))
+			await _globe_charge(c, 1.6)
+			_fx_ring(c, 6.0)
+			for r in range(1, maxi(COLS, ROWS)):
+				for x in COLS:
+					for y in ROWS:
+						var p := Vector2i(x, y)
+						if maxi(absi(x - c.x), absi(y - c.y)) == r:
+							hit_cell(p)
+				await _wait(0.05)
 			await _wait(0.2)
 			return
 		"lantern_convert":
@@ -1519,12 +1598,13 @@ func _activate(a: Dictionary) -> void:
 		Sp.ROCKET_H, Sp.ROCKET_V:
 			var horiz: bool = a["sp"] == Sp.ROCKET_H
 			_fx_rocket(c, horiz)
-			_hit_line(c, horiz)
-			await _wait(0.2)
+			await _hit_line_wave(c, horiz)
+			await _wait(0.12)
 		Sp.BOMB:
+			await _bomb_charge(c)
 			_fx_ring(c, 2.5)
-			_hit_area(c, 2)
-			await _wait(0.24)
+			await _hit_area_wave(c, 2)
+			await _wait(0.18)
 		Sp.FIREFLY:
 			_hit_neighbors(c)
 			var t := _firefly_targets(1)
@@ -1540,12 +1620,74 @@ func _activate(a: Dictionary) -> void:
 					var p := Vector2i(x, y)
 					if is_matchable(p) and color[x][y] == col:
 						cells.append(p)
+			await _globe_charge(c)
+			cells.sort_custom(func(p1, p2): return Vector2(p1 - c).length() < Vector2(p2 - c).length())
 			for p in cells:
-				_fx_beam(c, p)
-			await _wait(0.22)
-			for p in cells:
+				_fx_beam(c, p, false)
+				await _wait(0.06)
+				if is_matchable(p):
+					hit_cell(p)
+			await _wait(0.2)
+
+
+## Roket geçtikçe kareler sırayla kırılır (merkezden iki yana).
+func _hit_line_wave(c: Vector2i, horiz: bool) -> void:
+	var n := COLS if horiz else ROWS
+	for d in range(1, n):
+		for sgn in [-1, 1]:
+			var p := c + (Vector2i(d * sgn, 0) if horiz else Vector2i(0, d * sgn))
+			if in_bounds(p):
 				hit_cell(p)
-			await _wait(0.15)
+		if not fast_mode:
+			await _wait(0.03)
+
+
+## Bomba dalgası: halka halka dışarı doğru.
+func _hit_area_wave(c: Vector2i, r: int) -> void:
+	for ring in range(1, r + 1):
+		for dx in range(-ring, ring + 1):
+			for dy in range(-ring, ring + 1):
+				if maxi(absi(dx), absi(dy)) == ring:
+					hit_cell(c + Vector2i(dx, dy))
+		if not fast_mode:
+			await _wait(0.05)
+
+
+## Bomba patlamadan önce şişip titrer.
+func _bomb_charge(c: Vector2i, power := 1.0) -> void:
+	if fast_mode:
+		return
+	var g := Sprite2D.new()
+	g.texture = tex_sp[Sp.BOMB]
+	g.position = cell_pos(c)
+	g.scale = base_scale()
+	g.z_index = 7
+	fx_root.add_child(g)
+	var tw := g.create_tween()
+	tw.tween_property(g, "scale", base_scale() * (1.35 * power), 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(g, "modulate", Color(2.0, 1.6, 1.2), 0.14)
+	tw.tween_property(g, "scale", base_scale() * 0.2, 0.05)
+	tw.tween_callback(g.queue_free)
+	await _wait(0.17)
+
+
+## Küre ışınlarından önce küre parlar ve döner.
+func _globe_charge(c: Vector2i, power := 1.0) -> void:
+	if fast_mode:
+		return
+	var g := Sprite2D.new()
+	g.texture = tex_sp[Sp.LANTERN]
+	g.position = cell_pos(c)
+	g.scale = base_scale()
+	g.z_index = 7
+	fx_root.add_child(g)
+	_flash(cell_pos(c), Color(0.8, 0.9, 1.0), 2.0 * power)
+	var tw := g.create_tween()
+	tw.tween_property(g, "scale", base_scale() * 1.4 * power, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(g, "rotation", TAU, 0.6)
+	tw.tween_property(g, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(g.queue_free)
+	await _wait(0.22)
 
 
 func _hit_line(c: Vector2i, horiz: bool) -> void:
@@ -1643,10 +1785,10 @@ func _lantern_convert(c: Vector2i, into: int) -> void:
 			var p := Vector2i(x, y)
 			if is_matchable(p) and color[x][y] == col and not chain[x][y]:
 				cells.append(p)
+	await _globe_charge(c)
 	for p in cells:
-		_fx_beam(c, p)
-	await _wait(0.2)
-	for p in cells:
+		_fx_beam(c, p, false)
+		await _wait(0.07)
 		var sp := into
 		if into == Sp.ROCKET_H:
 			sp = Sp.ROCKET_H if randf() < 0.5 else Sp.ROCKET_V
@@ -1654,7 +1796,8 @@ func _lantern_convert(c: Vector2i, into: int) -> void:
 		special[p.x][p.y] = sp
 		if piece_node[p.x][p.y]:
 			_style_piece(piece_node[p.x][p.y], -1, sp)
-	await _wait(0.3)
+			_pop_sprite(piece_node[p.x][p.y])
+	await _wait(0.45)
 	for p in cells:
 		if special[p.x][p.y] != Sp.NONE:
 			_trigger_special(p, {})
@@ -1721,11 +1864,15 @@ func _column_fed(c: Vector2i) -> bool:
 	return false
 
 
+## Düşme: önce mantık (kim nereye), sonra her taş kendi yolunda yerçekimiyle hızlanarak düşer,
+## yere değince hafifçe ezilip zıplar. Üstteki taşlar biraz gecikmeyle arkadan gelir.
 func apply_gravity() -> void:
-	var landed := {}
+	var paths := {}   # node -> [başlangıç adımı, noktalar...]
+	var step := 0
 	while true:
 		var moved := {}
 		var moves := []
+		var spawned_inplace := false
 		for y in range(ROWS - 1, -1, -1):
 			for x in COLS:
 				var c := Vector2i(x, y)
@@ -1753,42 +1900,81 @@ func apply_gravity() -> void:
 						break
 		for x in COLS:
 			for sy in spawner_y[x]:
-				var s := Vector2i(x, sy)
-				if is_empty_slot(s) and not moved.has(s):
+				var s_ := Vector2i(x, sy)
+				if is_empty_slot(s_) and not moved.has(s_):
 					color[x][sy] = palette.pick_random()
 					special[x][sy] = Sp.NONE
 					if gold_level and randf() < 0.14:
 						color[x][sy] = -1
 						special[x][sy] = Sp.GOLD
 					if sy == 0:
-						piece_node[x][sy] = _make_piece_node(s, cell_pos(s) - Vector2(0, CELL))
+						# Tahtanın üstünden, sıraya girerek gelir.
+						var above := 1
+						for k in paths.keys():
+							if is_instance_valid(k) and k.has_meta("col") and k.get_meta("col") == x:
+								above += 1
+						var pn0 := _make_piece_node(s_, cell_pos(s_) - Vector2(0, CELL * above))
+						pn0.set_meta("col", x)
+						piece_node[x][sy] = pn0
 					else:
-						# Boşluğun altındaki kare: taş kayarak değil, yerinde belirerek gelir.
-						var pn := _make_piece_node(s, cell_pos(s))
+						# Boşluğun altındaki kare: taş yerinde belirerek gelir.
+						var pn := _make_piece_node(s_, cell_pos(s_))
 						pn.scale = Vector2.ZERO
-						pn.create_tween().tween_property(pn, "scale", base_scale(), 0.12 if not fast_mode else 0.01)
+						pn.create_tween().tween_property(pn, "scale", base_scale(), 0.16 if not fast_mode else 0.01).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 						piece_node[x][sy] = pn
-					moves.append(s)
-		if moves.is_empty():
+						spawned_inplace = true
+						continue
+					moves.append(s_)
+		if moves.is_empty() and not spawned_inplace:
 			break
-		var tick := 0.016 if fast_mode else FALL_TICK
 		for c in moves:
-			landed[c] = true
 			var n: Sprite2D = piece_node[c.x][c.y]
-			if n:
-				var tw := n.create_tween()
-				tw.tween_property(n, "position", cell_pos(c), tick)
-		await _wait(tick)
-	if not fast_mode:
-		for c in landed.keys():
-			if not is_cell(c):
+			if n == null:
 				continue
-			var n: Sprite2D = piece_node[c.x][c.y]
-			if n and is_empty_slot(c + Vector2i(0, 1)) == false:
-				var b := base_scale()
-				var tw := n.create_tween()
-				tw.tween_property(n, "scale", Vector2(b.x * 1.12, b.y * 0.86), 0.06)
-				tw.tween_property(n, "scale", b, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			if not paths.has(n):
+				paths[n] = [step, n.position]
+			paths[n].append(cell_pos(c))
+		step += 1
+	if paths.is_empty():
+		return
+	if fast_mode:
+		for n in paths.keys():
+			n.position = paths[n][-1]
+		await _wait(0.016)
+		return
+	var longest := 0.0
+	for nk in paths.keys():
+		var n: Sprite2D = nk
+		var pts: Array = paths[n].slice(1)
+		var delay: float = paths[n][0] * 0.035
+		var dist := 0.0
+		for i in range(1, pts.size()):
+			dist += pts[i - 1].distance_to(pts[i])
+		var cells := maxf(dist / CELL, 0.5)
+		var dur := 0.13 * sqrt(cells) + 0.05
+		longest = maxf(longest, delay + dur + 0.2)
+		if n.has_meta("col"):
+			n.remove_meta("col")
+		var tw := n.create_tween()
+		tw.tween_interval(delay)
+		tw.tween_method(func(t: float):
+			if is_instance_valid(n):
+				n.position = _along(pts, t * dist), 0.0, 1.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		var b := base_scale()
+		tw.tween_property(n, "scale", Vector2(b.x * 1.14, b.y * 0.82), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(n, "scale", Vector2(b.x * 0.96, b.y * 1.05), 0.08)
+		tw.tween_property(n, "scale", b, 0.08)
+	await _wait(longest - 0.15)
+
+
+## Çok parçalı yol üzerinde, baştan d kadar ilerideki nokta.
+func _along(pts: Array, d: float) -> Vector2:
+	for i in range(1, pts.size()):
+		var seg: float = pts[i - 1].distance_to(pts[i])
+		if d <= seg or i == pts.size() - 1:
+			return pts[i - 1].lerp(pts[i], clampf(d / maxf(seg, 0.001), 0.0, 1.0))
+		d -= seg
+	return pts[-1]
 
 
 func _could_fill(c: Vector2i) -> bool:
@@ -2291,6 +2477,31 @@ func spawn_burst(at: Vector2, col: Color, amount := 12) -> void:
 	_flash(at, col, 0.9)
 
 
+## Taş kırılınca kendi renginde iri parçalar fırlar ve yerçekimiyle düşer (tahtanın dışına da taşar).
+func _fx_fragments(at: Vector2, tex: Texture2D, col: Color) -> void:
+	for i in 5:
+		var s_ := Sprite2D.new()
+		if i < 2:
+			s_.texture = tex
+			var k := CELL * randf_range(0.26, 0.36) / float(tex.get_width())
+			s_.scale = Vector2(k, k)
+			s_.region_enabled = true
+			var w := tex.get_width()
+			var h := tex.get_height()
+			s_.region_rect = Rect2(randf_range(0, w * 0.5), randf_range(0, h * 0.5), w * 0.5, h * 0.5)
+		else:
+			s_.texture = tex_fx["shard"]
+			s_.modulate = col.lightened(randf_range(0.0, 0.35))
+			var k2 := CELL * randf_range(0.18, 0.3) / 128.0
+			s_.scale = Vector2(k2, k2)
+		s_.position = at + Vector2(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2)) * CELL
+		s_.rotation = randf() * TAU
+		s_.z_index = 6
+		fx_root.add_child(s_)
+		var ang := randf_range(-PI * 0.92, -PI * 0.08)
+		_fly_gravity(s_, Vector2(cos(ang), sin(ang)) * randf_range(CELL * 1.6, CELL * 3.4), 0.75)
+
+
 ## Kısa parlama (yumuşak ışık topu).
 func _flash(at: Vector2, col: Color, cells: float) -> void:
 	var g := Sprite2D.new()
@@ -2383,35 +2594,45 @@ func _fx_shatter(at: Vector2) -> void:
 		_fly_gravity(s, v, 0.6)
 
 
-## Sandık kırılınca tahta parçaları fırlayıp düşer.
-func _fx_chunks(at: Vector2, cols: Array) -> void:
-	for i in 6:
+## Sandık kırılınca gerçek sandık resminden kesilmiş tahta parçaları fırlayıp düşer.
+func _fx_chunks(at: Vector2, _cols: Array) -> void:
+	var tex: Texture2D = tex_box[0]
+	var w := float(tex.get_width())
+	var h := float(tex.get_height())
+	for i in 9:
 		var s := Sprite2D.new()
-		s.texture = tex_fx["shard"]
-		s.modulate = cols[i % cols.size()]
-		var sc := CELL * randf_range(0.2, 0.32) / 128.0
-		s.scale = Vector2(sc * 1.3, sc * 0.8)
-		s.position = at + Vector2(randf_range(-0.25, 0.25), randf_range(-0.25, 0.25)) * CELL
+		s.texture = tex
+		s.region_enabled = true
+		var rw := w * randf_range(0.28, 0.5)
+		var rh := h * randf_range(0.14, 0.3)
+		if i % 2 == 0:
+			var t := rw
+			rw = rh
+			rh = t
+		s.region_rect = Rect2(randf_range(0, w - rw), randf_range(0, h - rh), rw, rh)
+		var k := CELL * 0.95 / w
+		s.scale = Vector2(k, k)
+		s.position = at + Vector2(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3)) * CELL
 		s.rotation = randf() * TAU
 		s.z_index = 6
 		fx_root.add_child(s)
 		var ang := randf_range(-PI * 0.9, -PI * 0.1)
-		_fly_gravity(s, Vector2(cos(ang), sin(ang)) * randf_range(CELL * 1.4, CELL * 3.0), 0.7)
-	_shake(3.0)
+		_fly_gravity(s, Vector2(cos(ang), sin(ang)) * randf_range(CELL * 1.8, CELL * 3.8), 1.0)
+	_flash(at, Color(1, 0.85, 0.5), 1.2)
 
 
 ## Yerçekimiyle uçan parça: önce fırlar, sonra düşer ve söner.
 func _fly_gravity(s: Node2D, v: Vector2, life: float) -> void:
 	var start := s.position
 	var spin := randf_range(-8.0, 8.0)
-	var g := CELL * 9.0
+	var g := CELL * 14.0
 	var tw := s.create_tween()
 	tw.tween_method(func(t: float):
 		if not is_instance_valid(s):
 			return
 		s.position = start + v * t + Vector2(0, 0.5 * g * t * t)
 		s.rotation += spin * 0.016
-		s.modulate.a = clampf(1.4 - t / life * 1.4 + 0.4, 0.0, 1.0), 0.0, life, life)
+		s.modulate.a = clampf((life - t) / (life * 0.35), 0.0, 1.0), 0.0, life, life)
 	tw.tween_callback(s.queue_free)
 
 
@@ -2474,7 +2695,7 @@ func _fx_ring(c: Vector2i, radius_cells: float) -> void:
 	spawn_burst(cell_pos(c), Color("ffd27a"), 24)
 
 
-func _fx_beam(from: Vector2i, to: Vector2i) -> void:
+func _fx_beam(from: Vector2i, to: Vector2i, stagger := true) -> void:
 	if fast_mode:
 		return
 	var now := Time.get_ticks_msec()
@@ -2493,7 +2714,7 @@ func _fx_beam(from: Vector2i, to: Vector2i) -> void:
 	var a := cell_pos(from)
 	var b := cell_pos(to)
 	var tw := l.create_tween()
-	tw.tween_interval(beam_n * 0.02)
+	tw.tween_interval(beam_n * 0.02 if stagger else 0.0)
 	tw.tween_method(func(t: float): l.set_point_position(1, a.lerp(b, t)), 0.0, 1.0, 0.12)
 	tw.tween_callback(func(): spawn_burst(b, Color(0.8, 0.95, 1.0), 6))
 	tw.tween_property(l, "width", 2.0, 0.25)
