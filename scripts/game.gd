@@ -55,6 +55,7 @@ var valid := []
 var color := []
 var special := []
 var box := []
+var up_cell := []
 var obst := []
 var start_empty := []
 var gold_level := false
@@ -456,6 +457,19 @@ func _ready() -> void:
 					print("BENCH seviye %d: has_any_move %.0f us, find_groups %.0f us, rt_quiet %.0f us, rt_gravity %.0f us" % [lv, ba, fg, rq, rg])
 				get_tree().quit()
 				return
+			if a.begins_with("--gap-shot="):
+				var gp := a.substr(11)
+				start_level(6, false, false)
+				while not rt_on:
+					await _wait(0.1)
+				# Alt parçanın en üst sırasındaki 3 taşı kır: yerlerine üst parçadan taş inmeli.
+				for x in range(3, 6):
+					hit_cell(Vector2i(x, 5))
+				for i in 8:
+					await _wait(0.07)
+					await _snap(gp.replace(".png", "_%d.png" % i))
+				get_tree().quit()
+				return
 			if a.begins_with("--fx-shot="):
 				var xp := a.substr(10)
 				start_level(7, false, false)
@@ -696,11 +710,20 @@ func start_level(n: int, with_tutorial := true, with_tip := true) -> void:
 
 	# Her sütunda, üstü boş (tahta dışı) olan her geçerli kare yeni taş üretir.
 	# Böylece ayrık parçalı tahtaların alt parçaları da beslenir.
+	# Her karenin "üstü": tahtadaki boşluk (iki parça arası) atlanır, taşlar üst parçadan alta geçer.
+	up_cell = _grid(Vector2i(-1, -1))
 	spawner_y = []
 	for x in COLS:
 		var tops := []
 		for y in ROWS:
-			if valid[x][y] and (y == 0 or not valid[x][y - 1]):
+			if not valid[x][y]:
+				continue
+			var yy := y - 1
+			while yy >= 0 and not valid[x][yy]:
+				yy -= 1
+			if yy >= 0:
+				up_cell[x][y] = Vector2i(x, yy)
+			else:
 				tops.append(y)
 		spawner_y.append(tops)
 
@@ -2345,7 +2368,7 @@ func _rt_gravity() -> void:
 				var c := Vector2i(x, y)
 				if not is_empty_slot(c) or rt_locked(c):
 					continue
-				var up := Vector2i(x, y - 1)
+				var up := up_of(c)
 				if is_movable(up) and not rt_locked(up):
 					_rt_fall(up, c)
 					changed = true
@@ -2571,13 +2594,20 @@ func _column_fed(c: Vector2i) -> bool:
 	while true:
 		if y in spawner_y[c.x]:
 			return true
-		var up := Vector2i(c.x, y - 1)
+		var up := up_of(Vector2i(c.x, y))
 		if not is_cell(up) or box[up.x][up.y] > 0 or (has_piece(up) and chain[up.x][up.y]):
 			return false
 		if is_movable(up):
 			return true
-		y -= 1
+		y = up.y
 	return false
+
+
+## Üstteki tahta karesi (aradaki boşluk atlanır); yoksa (-1, -1).
+func up_of(c: Vector2i) -> Vector2i:
+	if up_cell.is_empty() or not in_bounds(c):
+		return Vector2i(c.x, c.y - 1)
+	return up_cell[c.x][c.y]
 
 
 ## Düşme: önce mantık (kim nereye), sonra her taş kendi yolunda yerçekimiyle hızlanarak düşer,
@@ -2594,7 +2624,7 @@ func apply_gravity() -> void:
 				var c := Vector2i(x, y)
 				if not is_empty_slot(c):
 					continue
-				var up := Vector2i(x, y - 1)
+				var up := up_of(c)
 				if is_movable(up) and not moved.has(up):
 					_move_piece(up, c)
 					moved[c] = true
