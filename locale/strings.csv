@@ -111,3 +111,9 @@ SET_SUPPORT,Destek,Support
 SET_PLAYER_ID,Oyuncu No,Player ID
 SET_COPIED,Kopyalandı!,Copied!
 WAIT_BOARD,Tahta durulsun,Wait for the board
+SET_CRASHLOG,Hata Kaydı,Error Log
+CRASH_TITLE,Oyun Kapandı,The Game Closed
+CRASH_TEXT,Oyun beklenmedik şekilde kapandı. Aşağıdaki kaydı kopyalayıp gönderirsen sorunu bulup düzeltebiliriz.,The game closed unexpectedly. Copy the log below and send it so we can fix the problem.
+CRASH_HAS,Son çökmenin kaydı:,Log of the last crash:
+CRASH_NONE,Çökme kaydı yok. Bu oturumun kaydı:,No crash recorded. Log of this session:
+CRASH_COPY,Kaydı Kopyala,Copy Log

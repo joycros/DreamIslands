@@ -16,6 +16,7 @@ var lives_badge: Label
 var lives_text: Label
 var coin_text: Label
 var settings_page: Control
+static var crash_shown := false
 
 
 func _ready() -> void:
@@ -27,7 +28,10 @@ func _ready() -> void:
 			if Progress.unlocked > Progress.GAME_BOOSTER_LEVEL[k] and not Progress.was_seen("gift_" + k):
 				Progress.pending_gift = k
 				break
-	if Progress.pending_gift != "":
+	if CrashLog.crashed_last and not crash_shown:
+		crash_shown = true
+		_show_crash_report.call_deferred(true)
+	elif Progress.pending_gift != "":
 		_show_gift.call_deferred(Progress.pending_gift)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--menu-shot="):
@@ -682,6 +686,29 @@ func _open_levels() -> void:
 	v.add_child(_center(grid))
 
 
+## Hata kaydı: son çökmenin kaydı (yoksa şu anki oturumun kaydı), kopyalanıp gönderilebilir.
+func _show_crash_report(after_crash: bool) -> void:
+	if after_crash:
+		await get_tree().create_timer(0.6).timeout
+	var rep := CrashLog.last_report()
+	var cur := CrashLog.current_trail()
+	var p := UiPopup.open(hud_root, tr("CRASH_TITLE") if after_crash else tr("SET_CRASHLOG"), 900)
+	p.body.add_child(UiPopup.text(tr("CRASH_TEXT") if after_crash else (tr("CRASH_HAS") if rep != "" else tr("CRASH_NONE")), 40))
+	var text := rep if rep != "" else cur
+	var box := TextEdit.new()
+	box.text = text
+	box.editable = false
+	box.custom_minimum_size = Vector2(800, 520)
+	box.add_theme_font_size_override("font_size", 22)
+	p.body.add_child(UiPopup.centered(box))
+	var copy := UiKit.button(tr("CRASH_COPY"), "green", Vector2(560, 140), 48)
+	copy.pressed.connect(func():
+		DisplayServer.clipboard_set(text)
+		toast.text = tr("SET_COPIED")
+		_flash_toast())
+	p.body.add_child(UiPopup.centered(copy))
+
+
 ## Güçlendiricinin açıldığı bölüm bitince: ana sayfada "Hediye!" penceresi, x3.
 func _show_gift(k: String) -> void:
 	await get_tree().create_timer(0.5).timeout
@@ -766,6 +793,7 @@ func _open_settings() -> void:
 	col.add_child(_set_row("res://assets/ui/ik_dunya.png", tr("SET_LANGUAGE"), lang_l, _open_language))
 	col.add_child(_set_row("res://assets/ui/ik_kaydet.png", tr("SET_SAVE"), _soon_tag(), _soon))
 	col.add_child(_set_row("res://assets/ui/ik_destek.png", tr("SET_SUPPORT"), _soon_tag(), _soon))
+	col.add_child(_set_row("res://assets/ui/ik_kopya.png", tr("SET_CRASHLOG"), _label("›", 48, Color("5b2fd0"), 0), func(): _show_crash_report(false)))
 	var privacy := _button(tr("SET_PRIVACY"), "orange", Vector2(640, 130), 40)
 	privacy.pressed.connect(_soon)
 	col.add_child(_center(privacy))

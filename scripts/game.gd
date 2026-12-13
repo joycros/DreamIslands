@@ -352,7 +352,7 @@ func _ready() -> void:
 				if OS.get_environment("RT_FULL") != "":
 					await _wait(14.0)
 					print("RTSIM bonus sonrasi tamam")
-				print("RTSIM kare: en uzun %.1f ms, 4 ms ustu %d kez" % [tick_max / 1000.0, tick_slow])
+				print("RTSIM kare: en uzun %.1f ms, 4 ms ustu %d kez, en cok dugum %d, bellek %.0f MB" % [tick_max / 1000.0, tick_slow, node_max, OS.get_static_memory_peak_usage() / 1048576.0])
 				print("RTSIM seviye %d: bitti=%s kazandi=%s hamle_kaldi=%d eylem=%d hata=%d sure=%.1f" % [lv, game_over, _all_goals_done() or gold_level, moves_left, acts_done, errs, (Time.get_ticks_msec() - t0) / 1000.0])
 				get_tree().quit()
 				return
@@ -640,6 +640,8 @@ func load_level_data(n: int) -> Dictionary:
 
 
 func start_level(n: int, with_tutorial := true, with_tip := true) -> void:
+	if not test_mode:
+		CrashLog.crumb("bölüm %d başlıyor" % n)
 	level_num = n
 	level = load_level_data(n)
 	game_over = false
@@ -1833,6 +1835,8 @@ func run_activations() -> void:
 
 func _activate(a: Dictionary) -> void:
 	var c: Vector2i = a["cell"]
+	if not test_mode:
+		CrashLog.crumb("patlama %s %s %s" % [a.get("kind", ""), sp_kind_name(a.get("sp", 0)) if a.get("sp", 0) != 0 else "", c])
 	match a.get("kind", ""):
 		"cross":
 			_fx_rocket(c, true)
@@ -2299,6 +2303,7 @@ var rt_unlock_at := INF
 var bonus_rt := false
 var shake_amt := 0.0
 var tick_max := 0
+var node_max := 0
 var tick_slow := 0
 
 
@@ -2551,6 +2556,7 @@ func rt_swap(a: Vector2i, b: Vector2i) -> void:
 	_hide_tutorial_overlay()
 	moves_left -= 1
 	update_hud()
+	CrashLog.crumb("hamle %s<->%s (kalan %d)" % [a, b, moves_left])
 	await _animate_swap(a, b)
 	rt_lock[a.x][a.y] = 0.0
 	rt_lock[b.x][b.y] = 0.0
@@ -2878,6 +2884,7 @@ func check_end() -> void:
 
 ## "Bölüm Tamamlandı!": kâşif ve Puf zıplar, havai fişekler.
 func _celebrate() -> void:
+	CrashLog.crumb("kutlama")
 	var vs := get_viewport_rect().size
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -3016,6 +3023,7 @@ func _bonus_round() -> void:
 			_trigger_special(c, {})
 		await settle([])
 	else:
+		CrashLog.crumb("bonus: %d özel taş patlıyor" % sps.size())
 		# Royal Match gibi: hepsi neredeyse aynı anda patlar, tahta bu sırada dolmaya devam eder.
 		await _wait(0.25)
 		bonus_rt = true
@@ -3034,6 +3042,7 @@ func _bonus_round() -> void:
 		rt_on = false
 		bonus_rt = false
 		busy = true
+		CrashLog.crumb("bonus bitti")
 	bonus_skipping = false
 	if skip_lbl:
 		skip_lbl.queue_free()
@@ -3066,6 +3075,7 @@ func _process(delta: float) -> void:
 		_rt_tick(delta)
 		var dt := Time.get_ticks_usec() - t0
 		tick_max = maxi(tick_max, dt)
+		node_max = maxi(node_max, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
 		if dt > 4000:
 			tick_slow += 1
 			if test_mode or OS.get_cmdline_user_args().size() > 0:
@@ -4249,6 +4259,7 @@ func _on_booster_slot(k: String) -> void:
 
 
 func _use_booster(k: String, c: Vector2i) -> void:
+	CrashLog.crumb("güçlendirici %s %s" % [k, c])
 	if rt_on and k == "ruzgar" and not rt_quiet():
 		show_toast(tr("WAIT_BOARD"), 0.8)
 		return
@@ -4426,6 +4437,7 @@ func _goal_summary(ticks: bool) -> HBoxContainer:
 
 ## Sonuç penceresi: yıldızlar sırayla dolar, puan, hedefler, kazanılan altın, "Devam Et" -> ana sayfa.
 func _show_result() -> void:
+	CrashLog.crumb("sonuç penceresi")
 	var st := earned_stars()
 	var coins: int = gold_got if gold_level else Progress.WIN_COINS[st - 1] + moves_at_win * Progress.COINS_PER_MOVE
 	Progress.set_stars(level_num, st)
@@ -4534,6 +4546,7 @@ func _offer_moves() -> void:
 
 ## Kaybetme penceresi: kırık kalp, -1 can, Tekrar Dene -> giriş penceresi, X -> ana sayfa.
 func _show_lose() -> void:
+	CrashLog.crumb("kaybetme penceresi")
 	game_over = true
 	Progress.lose_life()
 	var p := UiPopup.open(hud_root, tr("LOSE_TITLE"), 880)
