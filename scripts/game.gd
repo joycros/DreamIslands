@@ -2354,6 +2354,7 @@ func _crosshair(c: Vector2i) -> Node2D:
 func _fly_firefly(from: Vector2i, to: Vector2i, carry: int) -> void:
 	if fast_mode:
 		if carry != Sp.NONE:
+			hit_cell(to)
 			activation_queue.append({"cell": to, "sp": carry})
 		else:
 			hit_cell(to)
@@ -2441,6 +2442,7 @@ func _fly_firefly(from: Vector2i, to: Vector2i, carry: int) -> void:
 	_debris(p2, ["ucan_pervane"], 1, 0.75, Vector2(3.5, 4.5), 1.0)
 	_dust(p2, 1, Color(1, 0.95, 1.0, 0.8), 0.8)
 	if carry != Sp.NONE:
+		hit_cell(to)
 		activation_queue.append({"cell": to, "sp": carry})
 	else:
 		hit_cell(to)
