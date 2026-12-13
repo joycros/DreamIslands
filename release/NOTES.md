@@ -1,5 +1,5 @@
-## Dream Islands: Lantern Quest v0.6.6
+## Dream Islands: Lantern Quest v0.6.7
 
-- Yükleme ekranındaki ipucu kartları yeniden düzenlendi: başlık, taşlar, ok, özel taş ve yazı üst üste binmiyor, ekranın ortasında
-- Yeni taşlar her zaman yukarıdan düşerek geliyor, hiçbir yerde yerinde belirmiyor
-- Güçlendiricinin açıldığı bölüm (12, 15, 17, 19) bitince ana sayfada "Hediye! x3" penceresi çıkıyor; daha önce geçilmiş bölümlerin hediyesi de veriliyor
+- Çökme kaydı: oyun önemli olayları (bölüm, hamle, patlama, bonus, ekranlar) ve 2 saniyede bir durum özetini (kare hızı, düğüm, bellek) kaydediyor
+- Oyun beklenmedik kapanırsa bir sonraki açılışta "Oyun Kapandı" penceresi çıkıyor; kayıt tek dokunuşla kopyalanabiliyor
+- Ayarlar > Hata Kaydı: son çökmenin (yoksa bu oturumun) kaydı
