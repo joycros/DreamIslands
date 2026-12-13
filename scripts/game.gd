@@ -255,7 +255,7 @@ func _ready() -> void:
 				# --sp-shot=senaryo:yol.png  özel taş / güçlendirici animasyonunu kare kare kaydeder.
 				var sparts := a.substr(10).split(":")
 				var sc: String = sparts[0]
-				var sl := 16 if sc in ["box", "flybomb"] else 2
+				var sl := 16 if sc in ["box", "flybomb"] else (6 if sc.ends_with("6") else 2)
 				Progress.current = sl
 				start_level(sl, false, false)
 				while not rt_on:
@@ -288,6 +288,13 @@ func _ready() -> void:
 						put.call(Vector2i(4, 2), Sp.LANTERN)
 						await _wait(0.2)
 						player_tap(Vector2i(4, 2))
+					"globe6":
+						put.call(Vector2i(4, 1), Sp.LANTERN)
+						put.call(Vector2i(4, 6), Sp.LANTERN)
+						await _wait(0.2)
+						player_tap(Vector2i(4, 1))
+						await _wait(0.3)
+						player_tap(Vector2i(4, 6))
 					"globerocket":
 						put.call(Vector2i(4, 2), Sp.LANTERN)
 						put.call(Vector2i(5, 2), Sp.ROCKET_H)
@@ -317,6 +324,12 @@ func _ready() -> void:
 				for i in nfr:
 					await _wait(0.06)
 					await _snap(sparts[1].replace(".png", "_%02d.png" % i))
+				var guard := 0
+				while (not rt_quiet()) and guard < 600:
+					await get_tree().process_frame
+					guard += 1
+				await _wait(0.5)
+				print("SPVERIFY hata=", _verify_board())
 				get_tree().quit()
 				return
 			if a.begins_with("--lv-shot="):
@@ -2029,14 +2042,16 @@ func _activate(a: Dictionary) -> void:
 					continue
 				_fx_beam(c, p, false, 0.35 + (cells.size() - marked.size()) * 0.04)
 				var pp: Vector2i = p
-				get_tree().create_timer(0.07).timeout.connect(func(): _globe_mark(pp))
-				marked.append(p)
+				var mn: Sprite2D = piece_node[p.x][p.y]
+				get_tree().create_timer(0.07).timeout.connect(func(): _globe_mark(pp, mn))
+				marked.append(mn)
 				await _wait(0.04)
 			await _wait(0.4 if not fast_mode else 0.0)
 			# Yakalanan taşlar küçük gruplar hâlinde, çift halka ve kendi kırıntılarıyla patlar.
 			var i := 0
-			for p in marked:
-				if is_matchable(p) and color[p.x][p.y] == col:
+			for mn in marked:
+				var p := _cell_of_node(mn)
+				if p != INVALID and is_matchable(p) and color[p.x][p.y] == col:
 					if not fast_mode:
 						var at := cell_pos(p)
 						_ring_at(at, Color(1, 1, 1, 0.9), 1.3, 0.26)
@@ -2052,15 +2067,13 @@ func _activate(a: Dictionary) -> void:
 
 
 ## Kürenin yakaladığı taş: üstünde beyaz ışık nabız gibi atar, taş titrer, çevresinde renkli halka döner.
-func _globe_mark(c: Vector2i) -> void:
-	if fast_mode or not is_matchable(c):
-		return
-	var nd: Sprite2D = piece_node[c.x][c.y]
-	if nd == null:
+## Titreme konumla değil resmin kaydırmasıyla (offset) yapılır: taş düşse bile görüntüsü kendi yerinde kalır.
+func _globe_mark(c: Vector2i, nd) -> void:
+	if fast_mode or not is_instance_valid(nd) or piece_node[c.x][c.y] != nd or not is_matchable(c):
 		return
 	var col: Color = TILE_COLORS[color[c.x][c.y]]
 	var glow := Sprite2D.new()
-	glow.texture = nd.texture
+	glow.texture = (nd as Sprite2D).texture
 	glow.material = fx_add
 	glow.modulate = Color(1, 1, 1, 0.0)
 	nd.add_child(glow)
@@ -2071,16 +2084,30 @@ func _globe_mark(c: Vector2i) -> void:
 	halo.scale = Vector2.ONE * 1.6
 	halo.show_behind_parent = true
 	nd.add_child(halo)
-	var home := cell_pos(c)
-	var tw := nd.create_tween().set_loops()
+	var tw: Tween = nd.create_tween()
 	tw.tween_method(func(t: float):
 		if not is_instance_valid(nd):
 			return
-		glow.modulate.a = 0.35 + 0.45 * (0.5 + 0.5 * sin(t * TAU * 2.0))
-		halo.rotation = t * TAU
-		halo.scale = Vector2.ONE * (1.55 + 0.12 * sin(t * TAU * 2.0))
-		nd.position = home + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * CELL * 0.035, 0.0, 1.0, 0.5)
-	nd.tree_exiting.connect(func(): tw.kill())
+		glow.modulate.a = 0.35 + 0.45 * (0.5 + 0.5 * sin(t * TAU * 6.0))
+		halo.rotation = t * TAU * 3.0
+		halo.scale = Vector2.ONE * (1.55 + 0.12 * sin(t * TAU * 6.0))
+		nd.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 9.0, 0.0, 1.0, 2.5)
+	# Süre dolarsa (taş patlamadıysa) her şey eski hâline döner.
+	tw.tween_callback(func():
+		if is_instance_valid(nd):
+			nd.offset = Vector2.ZERO
+			glow.queue_free()
+			halo.queue_free())
+
+
+func _cell_of_node(n) -> Vector2i:
+	if not is_instance_valid(n):
+		return INVALID
+	for x in COLS:
+		for y in ROWS:
+			if piece_node[x][y] == n:
+				return Vector2i(x, y)
+	return INVALID
 
 
 ## Roket geçtikçe kareler## Roket geçtikçe kareler sırayla kırılır (merkezden iki yana). Ateşleme süresi kadar bekler.
@@ -2786,7 +2813,7 @@ func _rt_gravity() -> void:
 					start.y = minf(start.y, below.position.y - CELL)
 				var n := _make_piece_node(s_, start)
 				piece_node[x][sy] = n
-				rt_moving[n] = {"c": s_, "v": RT_V0}
+				rt_moving[n] = {"c": s_, "v": RT_V0, "t0": rt_time}
 				changed = true
 
 
@@ -2798,7 +2825,7 @@ func _rt_fall(from: Vector2i, to: Vector2i) -> void:
 	if rt_moving.has(n):
 		rt_moving[n]["c"] = to
 	else:
-		rt_moving[n] = {"c": to, "v": RT_V0}
+		rt_moving[n] = {"c": to, "v": RT_V0, "t0": rt_time}
 		n.scale = base_scale()
 
 
@@ -2815,6 +2842,9 @@ func _rt_move(delta: float) -> void:
 		d["v"] = v
 		var step: float = v * CELL * delta
 		var to: Vector2 = target - n.position
+		# Güvenlik: bir taş 2.5 sn'de yerine varamadıysa (bir efekt konumuna dokunduysa) yerine oturtulur.
+		if rt_time - float(d.get("t0", rt_time)) > 2.5:
+			step = INF
 		if to.length() <= step:
 			n.position = target
 			# Altı boşsa ve dolacaksa düşmeye devam eder (hız korunur).
@@ -5194,6 +5224,9 @@ func _verify_board() -> int:
 			var n = piece_node[x][y]
 			if n == null or not is_instance_valid(n):
 				print("HATA: taşın düğümü yok ", c)
+				errs += 1
+			elif rt_on and n.position.distance_to(cell_pos(c)) > CELL * 0.3:
+				print("HATA: taş yerinde değil ", c)
 				errs += 1
 				continue
 			count += 1
