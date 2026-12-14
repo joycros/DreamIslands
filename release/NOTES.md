@@ -1,4 +1,2 @@
-## v0.7.5
-- Kavanoz ve altın para artık yer değiştirmiyor, sadece altları boşalınca düşüyor
-- Birleşim sırasında başka bir patlama çarpınca tahtanın donması düzeltildi
-- Tahta kenarından dışarı sürüklemedeki hata düzeltildi
+## v0.7.6
+- Kalabalık patlamalarda fps düşüşü için: efekt bütçesi, kendiliğinden ayarlanan efekt kalitesi, sınırlı ışık parlamaları, daha hafif uçan parçalar
