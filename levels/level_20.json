@@ -1,41 +1,17 @@
 {
- "name": "Bölüm 20",
  "moves": 20,
- "colors": [
-  "alev",
-  "yildiz",
-  "kristal",
-  "yaprak"
- ],
- "board": [
+ "colors": ["alev", "yildiz", "kristal", "yaprak"],
+ "stars": [80, 130, 155],
+ "layout": [
   "xxGGGGGxx",
   "xGGGGGGGx",
   "GGGGGGGGG",
-  "GGGGLGGGG",
-  "GGGGLGGGG",
+  "GGGGKGGGG",
+  "GGGGKGGGG",
   "GGGGGGGGG",
   "GGGGGGGGG",
   "xGGGGGGGx",
   "xxGGGGGxx"
  ],
- "pieces": [
-  ".........",
-  ".........",
-  ".........",
-  ".........",
-  ".........",
-  ".........",
-  ".........",
-  ".........",
-  "........."
- ],
- "gold_level": true,
- "goals": {
-  "gold": 0
- },
- "stars": [
-  80,
-  130,
-  155
- ]
+ "gold_level": true
 }

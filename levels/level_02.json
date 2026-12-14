@@ -1,40 +1,16 @@
 {
- "name": "Bölüm 2",
  "moves": 26,
- "colors": [
-  "alev",
-  "yildiz",
-  "kristal",
-  "yaprak"
- ],
- "board": [
-  ".........",
-  ".........",
-  ".........",
-  ".........",
-  "....B....",
-  "...BBB...",
-  "..BBBBB..",
-  ".BBBBBBB.",
+ "colors": ["alev", "yildiz", "kristal", "yaprak"],
+ "stars": [4300, 6900, 12800],
+ "layout": [
+  "SESAYAYEA",
+  "ASSYSYSYY",
+  "SAYEYSAEA",
+  "ASSYYAEYE",
+  "EAEYBEAAS",
+  "ASSBBBEAS",
+  "ASBBBBBSY",
+  "SBBBBBBBY",
   "BBBBBBBBB"
- ],
- "pieces": [
-  "010424214",
-  "400202022",
-  "042120414",
-  "400224121",
-  "1412.1440",
-  "400...140",
-  "40.....02",
-  "0.......2",
-  "........."
- ],
- "goals": {
-  "box": 25
- },
- "stars": [
-  4300,
-  6900,
-  12800
  ]
 }

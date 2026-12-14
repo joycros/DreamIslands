@@ -1,41 +1,17 @@
 {
- "name": "Bölüm 12",
  "moves": 26,
- "colors": [
-  "alev",
-  "yildiz",
-  "kristal",
-  "yaprak"
- ],
- "board": [
-  "BB..x..BB",
-  "BB.....BB",
-  "BB.....BB",
-  "BB.....BB",
-  "BB..B..BB",
-  "BBBBLBBBB",
+ "colors": ["alev", "yildiz", "kristal", "yaprak"],
+ "stars": [6000, 9600, 13700],
+ "layout": [
+  "BBAAxAABB",
+  "BBEAEAEBB",
+  "BBEYSYEBB",
+  "BBASYSABB",
+  "BBYYBYYBB",
+  "BBBBKBBBB",
   "BBBBBBBBB",
   "BBBBBBBBB",
-  "CCCCxCCCC"
- ],
- "pieces": [
-  "..44.44..",
-  "..14141..",
-  "..12021..",
-  "..40204..",
-  "..22.22..",
-  ".........",
-  ".........",
-  ".........",
-  "........."
- ],
- "goals": {
-  "box": 55
- },
- "stars": [
-  6000,
-  9600,
-  13700
+  "DDDDxDDDD"
  ],
  "booster_tut": "cekic"
 }

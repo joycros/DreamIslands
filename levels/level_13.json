@@ -1,41 +1,17 @@
 {
- "name": "Bölüm 13",
  "moves": 24,
- "colors": [
-  "alev",
-  "yildiz",
-  "kristal",
-  "yaprak"
- ],
- "board": [
-  "...VVV...",
-  "...VVV...",
-  "...VVV...",
-  "...VVV...",
-  "...VVV...",
-  "...VVV...",
-  "...VVV...",
-  "...VVV...",
-  "...VVV..."
- ],
- "pieces": [
-  "414...220",
-  "142...012",
-  "202...412",
-  "110...240",
-  "201...420",
-  "040...142",
-  "414...241",
-  "240...001",
-  "044...214"
- ],
- "goals": {
-  "jar": 27
- },
- "stars": [
-  4400,
-  7000,
-  10800
+ "colors": ["alev", "yildiz", "kristal", "yaprak"],
+ "stars": [4400, 7000, 10800],
+ "layout": [
+  "AEAVVVYYS",
+  "EAYVVVSEY",
+  "YSYVVVAEY",
+  "EESVVVYAS",
+  "YSEVVVAYS",
+  "SASVVVEAY",
+  "AEAVVVYAE",
+  "YASVVVSSE",
+  "SAAVVVYEA"
  ],
  "intro_obstacle": "jar"
 }

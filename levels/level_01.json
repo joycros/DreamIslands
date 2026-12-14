@@ -1,57 +1,18 @@
 {
- "name": "Bölüm 1",
  "moves": 22,
- "colors": [
-  "alev",
-  "yildiz",
-  "kristal",
-  "yaprak"
+ "colors": ["alev", "yildiz", "kristal", "yaprak"],
+ "stars": [4000, 6500, 9500],
+ "layout": [
+  "YEAYAYSEA",
+  "YSAEYESAE",
+  "AESYAEYSY",
+  "EYYASASAS",
+  "ASBBBBBYY",
+  "YYBBBBBAE",
+  "SABBBBBSS",
+  "AYBBBBBES",
+  "YSBBBBBAE"
  ],
- "board": [
-  ".........",
-  ".........",
-  ".........",
-  ".........",
-  "..BBBBB..",
-  "..BBBBB..",
-  "..BBBBB..",
-  "..BBBBB..",
-  "..BBBBB.."
- ],
- "pieces": [
-  "214242014",
-  "204121041",
-  "410241202",
-  "122404040",
-  "40.....22",
-  "22.....41",
-  "04.....00",
-  "42.....10",
-  "20.....41"
- ],
- "goals": {
-  "box": 25
- },
- "tutorial": [
-  {
-   "text": "TUT_01_1",
-   "swap": [
-    [
-     4,
-     2
-    ],
-    [
-     4,
-     3
-    ]
-   ],
-   "expect": "match"
-  }
- ],
- "stars": [
-  4000,
-  6500,
-  9500
- ],
- "intro_obstacle": "box"
+ "intro_obstacle": "box",
+ "tutorial": [{"text": "TUT_01_1", "swap": [[4, 2], [4, 3]], "expect": "match"}]
 }

@@ -16,7 +16,7 @@ Rüya Adaları: Fener Yolculuğu — Joycros'un ada keşfi temalı match-3 bulma
 - Eğik düşme, zincirleme, ipucu, karıştırma, Fener Şöleni
 - Ana ekran, bölüm seçme, telefonda ilerleme kaydı
 - El işaretli öğretici
-- 20 bölüm (`levels/`, üretici: `tools/make_levels.py`)
+- Bölümler: her bölüm `levels/level_NN.json` içinde kendi dosyası (biçim ve harfler: `scripts/levels.gd` başındaki açıklama). Denetim: `godot --headless --path . --script tools/check_levels.gd`
 
 ## Sıradaki aşamalar
 

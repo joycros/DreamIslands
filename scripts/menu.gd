@@ -125,7 +125,7 @@ func _center(c: Control) -> CenterContainer:
 
 func _done_count() -> int:
 	var done := 0
-	for n in range(1, Progress.LEVEL_COUNT + 1):
+	for n in range(1, Levels.count() + 1):
 		if Progress.is_completed(n):
 			done += 1
 	return done
@@ -207,7 +207,7 @@ func _build_island_button(vs: Vector2, ib: float, play: Control) -> void:
 	sb.content_margin_right = 12
 	badge.add_theme_stylebox_override("panel", sb)
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.add_child(_label("%d/%d" % [_done_count(), Progress.LEVEL_COUNT], 32, Color.WHITE, 7))
+	badge.add_child(_label("%d/%d" % [_done_count(), Levels.count()], 32, Color.WHITE, 7))
 	badge.position = Vector2(w - 92, -6)
 	btn.add_child(badge)
 	UiKit.tactile_area(btn, _open_levels)
@@ -661,7 +661,7 @@ func _open_levels() -> void:
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 22)
 	grid.add_theme_constant_override("v_separation", 22)
-	for n in range(1, Progress.LEVEL_COUNT + 1):
+	for n in range(1, Levels.count() + 1):
 		var done := Progress.is_completed(n)
 		var open := Progress.is_unlocked(n)
 		var b := _button(str(n), "green" if done else "orange", Vector2(150, 150), 58)

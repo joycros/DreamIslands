@@ -1,15 +1,10 @@
 {
- "name": "Bölüm 15",
  "moves": 24,
- "colors": [
-  "alev",
-  "yildiz",
-  "kristal",
-  "yaprak"
- ],
- "board": [
-  ".........",
-  ".........",
+ "colors": ["alev", "yildiz", "kristal", "yaprak"],
+ "stars": [7000, 11300, 15400],
+ "layout": [
+  "YAESESSAY",
+  "AYEEYEEYA",
   "VVBBBBBVV",
   "VVBBBBBVV",
   "VVBBBBBVV",
@@ -17,26 +12,6 @@
   "VVBBBBBVV",
   "VVVVVVVVV",
   "VVVVVVVVV"
- ],
- "pieces": [
-  "241010042",
-  "421121124",
-  ".........",
-  ".........",
-  ".........",
-  ".........",
-  ".........",
-  ".........",
-  "........."
- ],
- "goals": {
-  "box": 25,
-  "jar": 38
- },
- "stars": [
-  7000,
-  11300,
-  15400
  ],
  "booster_tut": "zipkin"
 }

@@ -855,11 +855,37 @@ func _grid(v) -> Array:
 
 
 func load_level_data(n: int) -> Dictionary:
-	var f := FileAccess.open("res://levels/level_%02d.json" % n, FileAccess.READ)
-	if f == null:
-		push_error("Bölüm bulunamadı: %d" % n)
-		return {}
-	return JSON.parse_string(f.get_as_text())
+	return Levels.load_level(n)
+
+
+## Bölüm dosyası hatalıysa oyun çökmez: hatayı ekrana yazar, menüye dönüş butonu gösterir.
+func _show_level_error(msg: String) -> void:
+	push_error(msg)
+	CrashLog.crumb("bölüm hatası: " + msg)
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	var bg := ColorRect.new()
+	bg.color = Color(0.08, 0.04, 0.18, 0.96)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(bg)
+	var l := Label.new()
+	l.text = "Bölüm dosyasında hata var:\n\n" + msg
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", 40)
+	l.add_theme_color_override("font_color", Color.WHITE)
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	l.offset_left = 60
+	l.offset_right = -60
+	l.offset_top = 300
+	bg.add_child(l)
+	var b := Button.new()
+	b.text = "Menüye dön"
+	b.add_theme_font_size_override("font_size", 48)
+	b.position = Vector2(340, 1700)
+	b.size = Vector2(400, 120)
+	b.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+	bg.add_child(b)
 
 
 func start_level(n: int, with_tutorial := true, with_tip := true) -> void:
@@ -869,6 +895,10 @@ func start_level(n: int, with_tutorial := true, with_tip := true) -> void:
 		CrashLog.crumb("bölüm %d başlıyor" % n)
 	level_num = n
 	level = load_level_data(n)
+	if level.has("error"):
+		game_over = true
+		_show_level_error(level["error"])
+		return
 	game_over = false
 	busy = false
 	score = 0
@@ -4654,7 +4684,8 @@ func _compute_cell() -> void:
 	var vs := get_viewport_rect().size
 	var avail_w := vs.x - 36.0
 	var avail_h := vs.y - (inset_top + hud_h + 30.0) - (inset_bottom + 200.0) - 30.0
-	CELL = floorf(minf(MAX_CELL, minf(avail_w / COLS, avail_h / ROWS)))
+	# Taş boyu her bölümde aynı: 9x9 tahtaya göre. Küçük tahtalar ortada durur.
+	CELL = floorf(minf(avail_w / 9.0, avail_h / 9.0))
 	board_size = Vector2(COLS * CELL, ROWS * CELL)
 	if board_clip:
 		board_clip.size = board_size
@@ -5604,7 +5635,7 @@ func _run_tests(args: PackedStringArray) -> void:
 			Engine.time_scale = 1.0
 	var total_err := 0
 	var summary := []
-	for n in range(1, Progress.LEVEL_COUNT + 1):
+	for n in range(1, Levels.count() + 1):
 		if only > 0 and n != only:
 			continue
 		var wins := 0

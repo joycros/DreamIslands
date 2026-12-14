@@ -1,40 +1,16 @@
 {
- "name": "Bölüm 9",
  "moves": 24,
- "colors": [
-  "alev",
-  "yildiz",
-  "kristal",
-  "yaprak"
- ],
- "board": [
-  "BBB...BBB",
-  "BBB...BBB",
-  "BBB...BBB",
-  "...CCC...",
-  "...CCC...",
-  "...CCC...",
-  "BBB...BBB",
-  "BBB...BBB",
-  "BBB...BBB"
- ],
- "pieces": [
-  "...101...",
-  "...010...",
-  "...101...",
-  "424...242",
-  "242...424",
-  "424...242",
-  "...010...",
-  "...101...",
-  "...010..."
- ],
- "goals": {
-  "box": 45
- },
- "stars": [
-  5100,
-  8200,
-  11000
+ "colors": ["alev", "yildiz", "kristal", "yaprak"],
+ "stars": [5100, 8200, 11000],
+ "layout": [
+  "BBBESEBBB",
+  "BBBSESBBB",
+  "BBBESEBBB",
+  "AYADDDYAY",
+  "YAYDDDAYA",
+  "AYADDDYAY",
+  "BBBSESBBB",
+  "BBBESEBBB",
+  "BBBSESBBB"
  ]
 }

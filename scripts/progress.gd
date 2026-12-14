@@ -4,7 +4,6 @@ extends Node
 const SAVE_PATH := "user://progress.json"
 ## Kayıt biçimi sürümü. Bulut eşitlemesi eklenince eski kayıtlar buna göre taşınır.
 const SAVE_VERSION := 1
-const LEVEL_COUNT := 20
 ## Test sürümlerinde bütün bölümler açık olsun diye. Yayından önce false yapılacak.
 const DEV_UNLOCK_ALL := true
 
@@ -150,12 +149,12 @@ func is_completed(n: int) -> bool:
 
 
 func next_level() -> int:
-	return clampi(unlocked, 1, LEVEL_COUNT)
+	return clampi(unlocked, 1, Levels.count())
 
 
 func complete(n: int) -> void:
 	completed[str(n)] = true
-	unlocked = clampi(maxi(unlocked, n + 1), 1, LEVEL_COUNT)
+	unlocked = clampi(maxi(unlocked, n + 1), 1, Levels.count())
 	save_progress()
 
 
@@ -190,7 +189,7 @@ func load_progress() -> void:
 	if typeof(data) != TYPE_DICTIONARY:
 		return
 	updated_at = int(data.get("updated_at", 0))
-	unlocked = clampi(int(data.get("unlocked", 1)), 1, LEVEL_COUNT)
+	unlocked = clampi(int(data.get("unlocked", 1)), 1, Levels.count())
 	completed.clear()
 	for k in data.get("completed", []):
 		completed[str(k)] = true

@@ -22,11 +22,8 @@ const BOOSTER_TEX := {
 
 
 static func level_data(n: int) -> Dictionary:
-	var f := FileAccess.open("res://levels/level_%02d.json" % n, FileAccess.READ)
-	if f == null:
-		return {}
-	var d = JSON.parse_string(f.get_as_text())
-	return d if typeof(d) == TYPE_DICTIONARY else {}
+	var d := Levels.load_level(n)
+	return {} if d.has("error") else d
 
 
 ## Can varsa giriş penceresini, yoksa "can kalmadı" penceresini açar.

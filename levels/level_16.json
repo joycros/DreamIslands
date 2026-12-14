@@ -1,40 +1,16 @@
 {
- "name": "Bölüm 16",
  "moves": 25,
- "colors": [
-  "alev",
-  "yildiz",
-  "kristal",
-  "yaprak"
- ],
- "board": [
+ "colors": ["alev", "yildiz", "kristal", "yaprak"],
+ "stars": [3300, 5300, 7200],
+ "layout": [
   "BBBBBBBBB",
-  "CbCCCCCbC",
-  "CCbCbCbCC",
-  "CCCbCbCCC",
-  "CCbCrCbCC",
-  "CCCbCbCCC",
-  "CCbCbCbCC",
-  "CbCCCCCbC",
-  "CCCCCCCCC"
- ],
- "pieces": [
-  ".........",
-  ".........",
-  ".........",
-  ".........",
-  ".........",
-  ".........",
-  ".........",
-  ".........",
-  "........."
- ],
- "goals": {
-  "box": 64
- },
- "stars": [
-  3300,
-  5300,
-  7200
+  "DODDDDDOD",
+  "DDODODODD",
+  "DDDODODDD",
+  "DDODRDODD",
+  "DDDODODDD",
+  "DDODODODD",
+  "DODDDDDOD",
+  "DDDDDDDDD"
  ]
 }
