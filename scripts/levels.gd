@@ -6,7 +6,9 @@ extends RefCounted
 ##   "moves": 25                      hamle sayısı
 ##   "colors": ["alev", "yildiz", ...] bölümde düşen taş renkleri (yildiz, kristal, yaprak, ay, alev)
 ##   "layout": ["SESA...", ...]        tahta; her harf bir kare, bütün satırlar eşit uzunlukta
-##   "fog": ["...##...", ...]          isteğe bağlı sis haritası: # sis var, . yok (layout ile aynı boyda)
+##   "fog": ["...##...", ...]          isteğe bağlı çimen haritası (layout ile aynı boyda):
+##                                    # ya da 1 açık çimen, 2 koyu çimen (iki kat), 3 kar (üç kat), . yok
+##   "under": "fog"                    isteğe bağlı: çimen yerine eski rüya sisi (1-2 kat)
 ##   "stars": [4000, 6500, 9500]       1, 2, 3 yıldız puanları
 ##   (isteğe bağlı) "gold_level", "intro_obstacle", "booster_tut", "tutorial"
 ##
@@ -110,8 +112,8 @@ static func validate(src: Dictionary, n: int) -> Array:
 				if fr.length() != w:
 					e.append(p + "sis %d. satırda %d işaret var, %d olmalı" % [y + 1, fr.length(), w])
 				for ch in fr:
-					if ch != "#" and ch != ".":
-						e.append(p + "sis haritasında yalnız # ve . olabilir ('%s' var)" % ch)
+					if not ch in "#.123":
+						e.append(p + "çimen haritasında yalnız # 1 2 3 ve . olabilir ('%s' var)" % ch)
 						break
 	var st = src.get("stars", [])
 	if typeof(st) != TYPE_ARRAY or st.size() != 3:
@@ -159,8 +161,9 @@ static func to_game(src: Dictionary, n: int) -> Dictionary:
 			var fr := String(src["fog"][y])
 			var s := ""
 			for x in fr.length():
-				var on: bool = fr[x] == "#" and String(lay[y])[x] != "x"
-				s += "1" if on else "0"
+				var lvch := "1" if fr[x] == "#" else fr[x]
+				var on: bool = lvch in "123" and String(lay[y])[x] != "x"
+				s += lvch if on else "0"
 				if on:
 					total += 1
 			fog.append(s)
@@ -171,7 +174,7 @@ static func to_game(src: Dictionary, n: int) -> Dictionary:
 		out["gold_level"] = true
 		goals = {"gold": 0}
 	out["goals"] = goals
-	for k in ["intro_obstacle", "booster_tut", "tutorial"]:
+	for k in ["intro_obstacle", "booster_tut", "tutorial", "under"]:
 		if src.has(k):
 			out[k] = src[k]
 	return out

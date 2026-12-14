@@ -20,6 +20,9 @@ var bg_rect: TextureRect
 var lives_badge: Label
 var lives_text: Label
 var coin_text: Label
+var name_label: Label
+var star_label: Label
+var avatar_rect: TextureRect
 var nav_layer: Control
 var page_root: Control
 var home_items: Array[Control] = []
@@ -80,9 +83,17 @@ func _shot(path: String) -> void:
 			_select_tab(HOME_TAB)
 			_show_region_soon()],
 		["_newscene", func(): _celebrate_scene(true)],
+		["_profile", func():
+			_select_tab(HOME_TAB)
+			_open_profile()],
+		["_avatar", func(): _open_avatar_picker(Progress.avatar, func(_i): pass)],
+		["_viewer", func():
+			_select_tab(1)
+			_view_scene(Regions.all()[0]["scenes"][0])],
 	]
 	for st in steps:
 		_close_all_popups()
+		_close_viewer()
 		await get_tree().create_timer(0.35).timeout
 		st[1].call()
 		await get_tree().create_timer(1.3 if st[0] == "_newscene" else 0.8).timeout
@@ -99,6 +110,9 @@ func _close_all_popups() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if viewer and is_instance_valid(viewer):
+			_close_viewer()
+			return
 		for ch in hud_root.get_children():
 			if ch is UiPopup and not ch.is_queued_for_deletion():
 				ch.close()
@@ -247,38 +261,67 @@ func _build_ambience(vs: Vector2) -> void:
 	fx.add_child(glints)
 
 
-## Üst çubuk: profil, altın, can, ayarlar.
+## Üst çubuk: solda profil kartı (avatar + ad + yıldız), ortada altın ve can yan yana, sağda ayarlar.
 func _build_top_bar() -> void:
-	var vs := get_viewport_rect().size
-	var y := it + 18.0
-	# Profil: altın çerçeveli turkuaz daire içinde kâşifin yüzü
-	var avatar := Control.new()
-	avatar.position = Vector2(22, y - 10)
-	avatar.size = Vector2(150, 150)
-	avatar.add_child(_full(_tex_rect("res://assets/ui2/tus_acik.png")))
+	var yc := it + 86.0
+	# --- profil kartı
+	var card := Control.new()
+	card.position = Vector2(12, yc - 68)
+	card.size = Vector2(346, 136)
+	var outer := Panel.new()
+	outer.add_theme_stylebox_override("panel", _flat(Color("0b4a60"), Color("46230f"), 6, 34))
+	outer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(_full(outer))
+	var inner := Panel.new()
+	inner.add_theme_stylebox_override("panel", _flat(Color("0b4a60"), Color("f3be3c"), 7, 28))
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.position = Vector2(6, 6)
+	inner.size = card.size - Vector2(12, 12)
+	card.add_child(inner)
+	# İnce çerçeveli avatar
+	var af := Panel.new()
+	af.add_theme_stylebox_override("panel", _flat(Color("f3be3c"), Color("46230f"), 3, 20))
+	af.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	af.position = Vector2(16, 14)
+	af.size = Vector2(108, 108)
+	card.add_child(af)
 	var clip := Panel.new()
-	var csb := StyleBoxFlat.new()
-	csb.bg_color = Color("137a96")
-	csb.set_corner_radius_all(60)
-	clip.add_theme_stylebox_override("panel", csb)
+	clip.add_theme_stylebox_override("panel", _flat(Color("137a96"), Color.TRANSPARENT, 0, 15))
 	clip.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	clip.position = Vector2(24, 22)
-	clip.size = Vector2(102, 102)
-	avatar.add_child(clip)
-	var face := _tex_rect("res://assets/ui/profil_yuz.png")
-	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	clip.add_child(_full(face))
-	UiKit.tactile_area(avatar, _soon)
-	hud_root.add_child(avatar)
-	home_items.append(avatar)
-
-	var coin := _pill("res://assets/ui/altin.png", UiKit.short_number(Progress.coins), true)
-	coin.position = Vector2(188, y)
+	clip.position = Vector2(6, 6)
+	clip.size = Vector2(96, 96)
+	af.add_child(clip)
+	avatar_rect = _tex_rect(Progress.avatar_path())
+	avatar_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	clip.add_child(_full(avatar_rect))
+	# Ad: avatarın sağından kartın iç sağına kadar alanın tam ortasında; sığmazsa küçülür.
+	var nx0 := 132.0
+	var nx1 := card.size.x - 16.0
+	name_label = _label(Progress.display_name(), 42, UiKit.CREAM, 10)
+	name_label.position = Vector2(nx0, 14)
+	name_label.size = Vector2(nx1 - nx0, 56)
+	card.add_child(name_label)
+	# Yıldız + sayı, grup olarak ortalı
+	var srow := HBoxContainer.new()
+	srow.alignment = BoxContainer.ALIGNMENT_CENTER
+	srow.add_theme_constant_override("separation", 6)
+	srow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	srow.position = Vector2(nx0, 70)
+	srow.size = Vector2(nx1 - nx0, 56)
+	srow.add_child(_tex_rect("res://assets/ustbar/yildiz.png", Vector2(52, 52)))
+	star_label = UiKit.label("", 42, Color("ffe678"), 10, Color("502800"))
+	star_label.custom_minimum_size = Vector2(0, 56)
+	srow.add_child(star_label)
+	card.add_child(srow)
+	UiKit.tactile_area(card, _open_profile)
+	hud_root.add_child(card)
+	home_items.append(card)
+	# --- altın ve can
+	var coin := _res_pill("res://assets/ustbar/altin.png", 424.0, 650.0, yc, false, func(): _select_tab(0))
 	hud_root.add_child(coin)
 	coin_text = coin.get_node("Text")
-	var heart := _pill("res://assets/ui/kalp.png", "", false, str(Progress.lives))
-	heart.position = Vector2(528, y)
+	var heart := _res_pill("res://assets/ustbar/kalp.png", 722.0, 948.0, yc, true, _open_refill)
 	hud_root.add_child(heart)
 	lives_badge = heart.get_node("Badge")
 	lives_text = heart.get_node("Text")
@@ -288,10 +331,19 @@ func _build_top_bar() -> void:
 	t.autostart = true
 	t.timeout.connect(_update_lives)
 	add_child(t)
-
-	var gear := UiKit.image_button("res://assets/ui/btn_ayar2.png", Vector2(132, 132), _open_settings)
-	gear.position = Vector2(vs.x - 154, y - 6)
+	var gear := UiKit.image_button("res://assets/ustbar/ayar.png", Vector2(104, 104), _open_settings)
+	gear.position = Vector2(966, yc - 52)
 	hud_root.add_child(gear)
+
+
+func _flat(bg: Color, border: Color, bw: int, radius: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(bw)
+	sb.set_corner_radius_all(radius)
+	sb.anti_aliasing = true
+	return sb
 
 
 func _update_lives() -> void:
@@ -299,59 +351,88 @@ func _update_lives() -> void:
 	lives_badge.text = str(Progress.lives)
 	if coin_text:
 		coin_text.text = UiKit.short_number(Progress.coins)
-		UiKit.shrink_to_fit(coin_text, 186, 26)
+		coin_text.add_theme_font_size_override("font_size", 50)
+		UiKit.shrink_to_fit(coin_text, coin_text.size.x - 4, 26)
 	if Progress.lives >= Progress.MAX_LIVES:
 		lives_text.text = tr("FULL")
 	else:
 		lives_text.text = UiKit.clock(Progress.seconds_to_next_life())
+	lives_text.add_theme_font_size_override("font_size", 50)
+	UiKit.shrink_to_fit(lives_text, lives_text.size.x - 4, 26)
+	if star_label:
+		star_label.text = UiKit.short_number(Progress.total_stars)
+	if name_label:
+		name_label.text = Progress.display_name()
+		name_label.add_theme_font_size_override("font_size", 42)
+		UiKit.shrink_to_fit(name_label, name_label.size.x - 6, 22)
 
 
-## Turkuaz hap: solda simge, ortada yazı; altında istenirse yeşil "+".
-func _pill(icon_path: String, text: String, plus: bool, badge := "") -> Control:
+## Kaynak kutusu (krem hap): solda taşan simge, ortada koyu yazı, sağ uçta yeşil "+".
+## Hapın uçları sabit, sadece ortadaki temiz 4 px'lik dilim esner (yarı saydam iz kalmasın).
+func _res_pill(icon_path: String, a: float, b: float, yc: float, badge: bool, on_plus: Callable) -> Control:
+	var h := 104.0
 	var c := Control.new()
-	c.size = Vector2(320, 120)
-	# Hap yalnızca yatayda esner (dikeyde ezilmez), yazı boyalı iç alanın ortasına gelir.
-	var bg := _nine("res://assets/ui2/hap.png", 70)
-	bg.patch_margin_top = 0
-	bg.patch_margin_bottom = 0
-	bg.position = Vector2(46, 14)
-	bg.size = Vector2(274, 92)
-	c.add_child(bg)
-	var lbl := _label(text, 44, UiKit.CREAM, 10)
-	lbl.name = "Text"
-	lbl.position = Vector2(112, 14 + 92 * 0.47 - 40)
-	lbl.size = Vector2(196, 80)
-	c.add_child(lbl)
-	var icon := _tex_rect(icon_path, Vector2(122, 122))
-	icon.position = Vector2(0, 14 + 92 * 0.47 - 61)
+	c.position = Vector2(a - 60.0, yc - 54.0)
+	c.size = Vector2(b - a + 60.0, 108.0)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tex: Texture2D = load("res://assets/ustbar/kaynak_hap.png")
+	var k := h / tex.get_height()
+	var e_tex := (h * 0.5 + 6.0) / k
+	var e := e_tex * k
+	var tw := float(tex.get_width())
+	var parts := [[Rect2(0, 0, e_tex, tex.get_height()), 0.0, e],
+		[Rect2(tw * 0.5 - 2.0, 0, 4, tex.get_height()), e, (b - a) - 2.0 * e],
+		[Rect2(tw - e_tex, 0, e_tex, tex.get_height()), (b - a) - e, e]]
+	for pr in parts:
+		var at := AtlasTexture.new()
+		at.atlas = tex
+		at.region = pr[0]
+		var r := TextureRect.new()
+		r.texture = at
+		r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		r.stretch_mode = TextureRect.STRETCH_SCALE
+		r.position = Vector2(60.0 + pr[1], 2.0)
+		r.size = Vector2(pr[2], h)
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_child(r)
+	var icon := _tex_rect(icon_path, Vector2(108, 108))
+	icon.position = Vector2(0, 0)
 	c.add_child(icon)
-	if badge != "":
-		var b := _label(badge, 48, Color.WHITE, 9)
-		b.name = "Badge"
-		b.position = Vector2(0, 14 + 92 * 0.47 - 52)
-		b.size = Vector2(122, 100)
-		c.add_child(b)
-	if plus:
-		var pb := Panel.new()
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("3fbf2c")
-		sb.border_color = Color("1d5410")
-		sb.set_border_width_all(4)
-		sb.set_corner_radius_all(30)
-		pb.add_theme_stylebox_override("panel", sb)
-		pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pb.position = Vector2(-4, 70)
-		pb.size = Vector2(56, 56)
-		for r in [Rect2(24, 12, 9, 33), Rect2(12, 24, 33, 9)]:
-			var bar_ := ColorRect.new()
-			bar_.color = Color.WHITE
-			bar_.position = r.position
-			bar_.size = r.size
-			bar_.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			pb.add_child(bar_)
-		c.add_child(pb)
-	UiKit.tactile_area(c, _soon)
+	if badge:
+		var bl := UiKit.label("", 46, Color.WHITE, 9, Color("820f19"))
+		bl.name = "Badge"
+		bl.position = Vector2(0, -2)
+		bl.size = Vector2(108, 100)
+		c.add_child(bl)
+	# Yazı: simgenin sağından "+"nın soluna kadar alanın ortası
+	var tx0 := 60.0 + 54.0 - 6.0
+	var tx1 := 60.0 + (b - a) - 62.0
+	var lbl := UiKit.label("", 50, Color("243c64"), 0)
+	lbl.name = "Text"
+	lbl.position = Vector2(tx0, 2.0)
+	lbl.size = Vector2(tx1 - tx0, h)
+	c.add_child(lbl)
+	var plus := UiKit.image_button("res://assets/ustbar/arti.png", Vector2(56, 56), on_plus)
+	plus.position = Vector2(60.0 + (b - a) - 66.0, 54.0 - 28.0)
+	c.add_child(plus)
+	# Hapın kendisine dokunmak da "+" gibi çalışır.
+	var hit := Control.new()
+	hit.position = Vector2(0, 0)
+	hit.size = Vector2(c.size.x - 70.0, c.size.y)
+	c.add_child(hit)
+	hit.move_to_front()
+	plus.move_to_front()
+	UiKit.tactile_area(hit, on_plus)
 	return c
+
+
+func _open_refill() -> void:
+	Progress.refresh_lives()
+	if Progress.lives >= Progress.MAX_LIVES:
+		_show_toast(tr("LIVES_ALREADY_FULL"))
+		return
+	popup = LevelStart.no_lives(hud_root)
+	popup.closed.connect(_update_lives)
 
 
 ## Ortada büyük yeşil Bölüm düğmesi, sağında ada rozeti (bölüm listesi).
@@ -362,7 +443,7 @@ func _build_play(vs: Vector2) -> void:
 	var h := 150.0
 	var text := tr("LEVEL_BTN") % lv if not done else tr("NEW_REGION_SOON_BTN")
 	var play := UiKit.button(text, "green", Vector2(w, h), 70)
-	play.position = Vector2(round((vs.x - w) * 0.5), vs.y - (NAV_H + ib + 70 + h))
+	play.position = Vector2(round((vs.x - w) * 0.5), vs.y - (NAV_H + ib + 96 + h))
 	play.size = Vector2(w, h)
 	play.pressed.connect(func():
 		if _region_done():
@@ -377,81 +458,119 @@ func _build_play(vs: Vector2) -> void:
 	play.button_down.connect(func(): breathe.pause())
 	play.button_up.connect(func(): breathe.play())
 
-	# Ada rozeti: turkuaz daire, ada simgesi, ilerleme
-	var s := 150.0
-	var badge := Control.new()
-	badge.size = Vector2(s, s)
-	badge.position = Vector2(vs.x - s - 18, play.position.y + h * 0.5 - s * 0.5 - 6)
-	badge.add_child(_full(_tex_rect("res://assets/ui2/tus_acik.png")))
-	var ic := _tex_rect("res://assets/nav/nav_ana.png")
-	ic.position = Vector2(26, 20)
-	ic.size = Vector2(s - 52, s - 58)
-	badge.add_child(ic)
-	var prog := _label("%d/%d" % [_done_count(), Levels.count()], 32, UiKit.CREAM, 8)
-	prog.position = Vector2(-10, s - 46)
-	prog.size = Vector2(s + 20, 44)
-	badge.add_child(prog)
-	UiKit.tactile_area(badge, _open_levels)
-	hud_root.add_child(badge)
-	home_items.append(badge)
+	# Bölüm düğmesinin üstünde bölge şeridi: "Güneş Adası 17/20" (dokununca bölüm listesi).
+	var reg := Regions.of_level(lv)
+	var first := int(reg.get("first", 1))
+	var last := int(reg.get("last", Levels.count()))
+	var rdone := 0
+	for n in range(first, last + 1):
+		if Progress.is_completed(n):
+			rdone += 1
+	var nk := str(reg.get("name", "ISLAND_1"))
+	var nm := tr(nk + "_SHORT")
+	if nm == nk + "_SHORT":
+		nm = tr(nk)
+	var rtext := "%s  %d/%d" % [nm, rdone, last - first + 1]
+	var rl := _label(rtext, 36, UiKit.CREAM, 8)
+	var font: Font = rl.get_theme_font("font")
+	var tw_ := font.get_string_size(rtext, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x
+	var rw := minf(tw_ + 130.0, vs.x - 120.0)
+	var rib := Control.new()
+	rib.size = Vector2(rw, 64)
+	rib.position = Vector2(round((vs.x - rw) * 0.5 + 20.0), play.position.y - 84.0)
+	var rbg := Panel.new()
+	rbg.add_theme_stylebox_override("panel", _flat(Color(0.03, 0.2, 0.27, 0.9), Color("f3be3c"), 3, 32))
+	rbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rib.add_child(_full(rbg))
+	var ric := _tex_rect("res://assets/nav/nav_ana.png", Vector2(84, 84))
+	ric.position = Vector2(-34, -14)
+	rib.add_child(ric)
+	rl.position = Vector2(54, 0)
+	rl.size = Vector2(rw - 66, 64)
+	UiKit.shrink_to_fit(rl, rw - 76, 22)
+	rib.add_child(rl)
+	UiKit.tactile_area(rib, _open_levels)
+	hud_root.add_child(rib)
+	home_items.append(rib)
 
 
 # ---------------------------------------------------------------- alt menü
 
+## Alt menü (B): ekranın altı hafifçe koyulaşır, üstünde altın kenarlı yüzen kapsül;
+## seçili sekme kapsülden yukarı taşan turkuaz baloncuk, adı baloncuğun altında.
 func _build_nav(vs: Vector2) -> void:
 	if nav_layer:
 		nav_layer.queue_free()
 	nav_layer = Control.new()
 	nav_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_root.add_child(_full(nav_layer))
-	var bh := NAV_H + ib
-	var by := vs.y - bh
-	var bar := _nine("res://assets/nav/nav_bar.png", 80)
-	bar.patch_margin_bottom = 40
-	bar.position = Vector2(-40, by)
-	bar.size = Vector2(vs.x + 80, bh + 50)
-	nav_layer.add_child(bar)
-	var slot := vs.x / 5.0
-	var icy := by + 24.0 + (NAV_H - 24.0) * 0.5
-	for i in range(1, 5):
-		if i == tab or i == tab + 1:
-			continue
-		var d := ColorRect.new()
-		d.color = Color("0a3c50")
-		d.position = Vector2(round(slot * i) - 3, by + 58)
-		d.size = Vector2(6, NAV_H - 96)
-		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		nav_layer.add_child(d)
+	# Alttan koyulaşma
+	var fade_h := 430.0 + ib
+	var g := Gradient.new()
+	g.set_color(0, Color(0.02, 0.12, 0.17, 0.0))
+	g.set_color(1, Color(0.02, 0.12, 0.17, 0.78))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(0, 1)
+	gt.width = 4
+	gt.height = 64
+	var fade := TextureRect.new()
+	fade.texture = gt
+	fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fade.stretch_mode = TextureRect.STRETCH_SCALE
+	fade.position = Vector2(0, vs.y - fade_h)
+	fade.size = Vector2(vs.x, fade_h + 4)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nav_layer.add_child(fade)
+	# Kapsül
+	var cap_h := 168.0
+	var cap_x := 18.0
+	var cap_w := vs.x - 36.0
+	var cap_y := vs.y - ib - 14.0 - cap_h
+	var outer := Panel.new()
+	outer.add_theme_stylebox_override("panel", _flat(Color("46230f"), Color("46230f"), 0, 64))
+	outer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	outer.position = Vector2(cap_x, cap_y)
+	outer.size = Vector2(cap_w, cap_h)
+	nav_layer.add_child(outer)
+	var inner := Panel.new()
+	inner.add_theme_stylebox_override("panel", _flat(Color(0.05, 0.29, 0.37, 0.96), Color("f3be3c"), 6, 58))
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.position = Vector2(cap_x + 5, cap_y + 5)
+	inner.size = Vector2(cap_w - 10, cap_h - 10)
+	nav_layer.add_child(inner)
+	var slot := cap_w / 5.0
+	var icy := cap_y + cap_h * 0.5
 	for i in NAV_ITEMS.size():
-		var cx := slot * (i + 0.5)
-		var cell := Control.new()
-		cell.position = Vector2(slot * i, by - 40)
-		cell.size = Vector2(slot, bh + 40)
-		nav_layer.add_child(cell)
+		var cx := cap_x + slot * (i + 0.5)
 		var k: float = NAV_ITEMS[i][2]
+		var cell := Control.new()
+		cell.position = Vector2(cap_x + slot * i, cap_y - 60)
+		cell.size = Vector2(slot, cap_h + 60 + ib + 14)
+		nav_layer.add_child(cell)
 		if i == tab:
-			var tw := slot + 10.0
-			var th := NAV_H + 30.0
-			var ty := by - 46.0
-			var tile := _nine("res://assets/nav/nav_secili.png", 70)
-			tile.position = Vector2(cx - tw * 0.5, ty)
-			tile.size = Vector2(tw, th)
-			nav_layer.add_child(tile)
-			var sz := minf(150.0 * k, tw - 46.0)
+			var bs := 170.0
+			var by := cap_y - 62.0
+			var bub := _nine("res://assets/nav/nav_secili.png", 70)
+			bub.position = Vector2(cx - bs * 0.5, by)
+			bub.size = Vector2(bs, bs)
+			nav_layer.add_child(bub)
+			var sz := 128.0 * k
 			var icon := _tex_rect("res://assets/nav/%s.png" % NAV_ITEMS[i][1], Vector2(sz, sz))
-			icon.position = Vector2(cx - sz * 0.5, ty + 138.0 - sz)
-			icon.pivot_offset = Vector2(sz * 0.5, sz)
+			icon.position = Vector2(cx - sz * 0.5, by + bs * 0.5 - sz * 0.5 - 2.0)
+			icon.pivot_offset = Vector2(sz * 0.5, sz * 0.5)
 			nav_layer.add_child(icon)
-			var lb := _label(tr(NAV_ITEMS[i][0]), 38, Color("fffaeb"), 10)
-			lb.position = Vector2(cx - tw * 0.5 + 16, ty + th - 82)
-			lb.size = Vector2(tw - 32, 56)
-			UiKit.shrink_to_fit(lb, tw - 44, 22)
+			var lb := _label(tr(NAV_ITEMS[i][0]), 34, Color("fffaeb"), 9)
+			lb.position = Vector2(cx - slot * 0.5 - 14.0, by + bs - 2.0)
+			lb.size = Vector2(slot + 28.0, cap_y + cap_h - 8.0 - (by + bs - 2.0))
+			UiKit.shrink_to_fit(lb, slot + 20.0, 20)
 			nav_layer.add_child(lb)
 			icon.scale = Vector2(0.8, 0.8)
 			var pop := icon.create_tween()
 			pop.tween_property(icon, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		else:
-			var sz2 := 118.0 * k
+			var sz2 := 112.0 * k
 			var icon2 := _tex_rect("res://assets/nav/%s.png" % NAV_ITEMS[i][1], Vector2(sz2, sz2))
 			icon2.position = Vector2(cx - sz2 * 0.5, icy - sz2 * 0.5)
 			nav_layer.add_child(icon2)
@@ -488,21 +607,11 @@ func _page(title: String) -> Control:
 	dim.color = Color(0.02, 0.1, 0.14, 0.55)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_child(_full(dim))
-	var ban := TextureRect.new()
-	ban.texture = UiPopup.BANNER
-	ban.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ban.stretch_mode = TextureRect.STRETCH_SCALE
 	var bw := vs.x - 120.0
-	var bh := bw * UiPopup.BANNER.get_height() / UiPopup.BANNER.get_width()
-	ban.size = Vector2(bw, bh)
-	ban.position = Vector2(60, it + 150)
-	ban.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bh := 180.0
+	var ban := UiKit.banner(title, bw, bh, 74)
+	ban.position = Vector2(60, it + 170)
 	page.add_child(ban)
-	var tl := _label(title, 74, UiKit.CREAM, 14)
-	tl.position = Vector2(bw * 0.13, bh * 0.42 - bh * 0.25)
-	tl.size = Vector2(bw * 0.74, bh * 0.5)
-	UiKit.shrink_to_fit(tl, bw * 0.72, 30)
-	ban.add_child(tl)
 	page.modulate.a = 0.0
 	page.create_tween().tween_property(page, "modulate:a", 1.0, 0.18)
 	page.set_meta("content_y", ban.position.y + bh + 30.0)
@@ -568,6 +677,8 @@ func _build_journal() -> void:
 			grid.add_child(_journal_card(s, Regions.is_scene_open(s, reached)))
 		v.add_child(_center(grid))
 		col.add_child(_center(win))
+	scroll.scroll_deadzone = 12
+	UiKit.scroll_friendly(col)
 
 
 func _journal_card(s: Dictionary, open: bool) -> Control:
@@ -634,25 +745,279 @@ void fragment() {
 	return m
 
 
-## Açık sahneye dokununca büyük hâli.
+## Açık sahneye dokununca tam ekran görüntüleyici: resmin TAMAMI (9:16) ekrana sığar, ince altın
+## çerçeve, altta sahne adı; X'e, resme dokununca ya da geri tuşuyla kapanır.
+var viewer: Control
+
+
 func _view_scene(s: Dictionary) -> void:
 	var vs := get_viewport_rect().size
-	var p := UiPopup.open(hud_root, tr(s["name"]), vs.x - 120)
-	var img := _tex_rect(s["menu"], Vector2(vs.x - 240, (vs.x - 240) * 16.0 / 9.0 * 0.62))
-	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	viewer = Control.new()
+	viewer.mouse_filter = Control.MOUSE_FILTER_STOP
+	hud_root.add_child(_full(viewer))
+	var dim := ColorRect.new()
+	dim.color = Color(0.01, 0.05, 0.08, 0.94)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	viewer.add_child(_full(dim))
+	var top := it + 130.0
+	var bottom := ib + 200.0
+	var avail := Vector2(vs.x - 60.0, vs.y - top - bottom)
+	var tex: Texture2D = load(s["menu"])
+	var ar := float(tex.get_width()) / tex.get_height()
+	var sz := Vector2(avail.x, avail.x / ar)
+	if sz.y > avail.y:
+		sz = Vector2(avail.y * ar, avail.y)
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.size = sz + Vector2(16, 16)
+	holder.position = Vector2((vs.x - holder.size.x) * 0.5, top + (avail.y - sz.y) * 0.5 - 8.0)
+	viewer.add_child(holder)
+	var frame := Panel.new()
+	frame.add_theme_stylebox_override("panel", _flat(Color("f3be3c"), Color("46230f"), 3, 26))
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(_full(frame))
 	var clip := Panel.new()
-	var csb := StyleBoxFlat.new()
-	csb.bg_color = Color("0c4a5e")
-	csb.set_corner_radius_all(30)
-	clip.add_theme_stylebox_override("panel", csb)
-	clip.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-	clip.custom_minimum_size = img.custom_minimum_size
+	clip.add_theme_stylebox_override("panel", _flat(Color("0c4a5e"), Color.TRANSPARENT, 0, 20))
+	clip.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip.position = Vector2(8, 8)
+	clip.size = sz
+	holder.add_child(clip)
+	var img := TextureRect.new()
+	img.texture = tex
+	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	img.stretch_mode = TextureRect.STRETCH_SCALE
+	img.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip.add_child(_full(img))
-	p.body.add_child(_center(clip))
+	var ban := UiKit.banner(tr(s["name"]), minf(vs.x - 140.0, 860.0), 150.0, 56)
+	ban.position = Vector2((vs.x - ban.size.x) * 0.5, vs.y - ib - 180.0)
+	viewer.add_child(ban)
+	var x := UiKit.image_button(UiPopup.CLOSE, Vector2(118, 120), _close_viewer)
+	x.position = Vector2(vs.x - 150.0, it + 10.0)
+	viewer.add_child(x)
+	UiKit.tactile_area(viewer, _close_viewer)
+	x.move_to_front()
+	viewer.modulate.a = 0.0
+	holder.pivot_offset = holder.size * 0.5
+	holder.scale = Vector2(0.9, 0.9)
+	var tw := viewer.create_tween().set_parallel()
+	tw.tween_property(viewer, "modulate:a", 1.0, 0.18)
+	tw.tween_property(holder, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _close_viewer() -> void:
+	if viewer == null or not is_instance_valid(viewer):
+		return
+	var v := viewer
+	viewer = null
+	var tw := v.create_tween()
+	tw.tween_property(v, "modulate:a", 0.0, 0.15)
+	tw.tween_callback(v.queue_free)
+
+
+# ---------------------------------------------------------------- profil
+
+const NAME_MAX := 10
+
+
+## Profil penceresi: büyük avatar (dokununca avatar seçme), ad kutusu (1-10 karakter, ortalı, sayaç),
+## altın / yıldız (tam sayı, binlik ayraç), ulaşılan bölüm, can; kullanıcı kimliği (dokununca kopyalanır).
+func _open_profile() -> void:
+	var p := UiPopup.open(hud_root, tr("PROFILE_TITLE"), 900)
+	popup = p
+	var state := {"avatar": Progress.avatar}
+	# Avatar
+	var av := Control.new()
+	av.custom_minimum_size = Vector2(230, 230)
+	var af := Panel.new()
+	af.add_theme_stylebox_override("panel", _flat(Color("f3be3c"), Color("46230f"), 4, 34))
+	af.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	av.add_child(_full(af))
+	var clip := Panel.new()
+	clip.add_theme_stylebox_override("panel", _flat(Color("137a96"), Color.TRANSPARENT, 0, 26))
+	clip.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip.position = Vector2(10, 10)
+	clip.size = Vector2(210, 210)
+	av.add_child(clip)
+	var face := _tex_rect(Progress.avatar_path())
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	clip.add_child(_full(face))
+	av.add_child(_edit_badge(Vector2(176, 176)))
+	UiKit.tactile_area(av, func():
+		_open_avatar_picker(state["avatar"], func(i: int):
+			state["avatar"] = i
+			Progress.avatar = i
+			Progress.save_progress()
+			_refresh_profile_card()
+			face.texture = load(Progress.avatar_path(i))))
+	p.body.add_child(_center(av))
+	# Ad kutusu
+	var name_box := VBoxContainer.new()
+	name_box.add_theme_constant_override("separation", 4)
+	var le := LineEdit.new()
+	le.text = Progress.display_name()
+	le.max_length = NAME_MAX
+	le.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	le.custom_minimum_size = Vector2(620, 110)
+	le.add_theme_font_size_override("font_size", 50)
+	le.add_theme_color_override("font_color", UiKit.BOX_TEXT)
+	le.add_theme_color_override("caret_color", UiKit.BOX_TEXT)
+	le.add_theme_color_override("selection_color", Color(0.95, 0.75, 0.25, 0.5))
+	var lsb := _flat(Color("fff6e1"), Color("46230f"), 5, 40)
+	lsb.content_margin_left = 30
+	lsb.content_margin_right = 30
+	le.add_theme_stylebox_override("normal", lsb)
+	var lsf := _flat(Color("fff6e1"), Color("f3be3c"), 6, 40)
+	lsf.content_margin_left = 30
+	lsf.content_margin_right = 30
+	le.add_theme_stylebox_override("focus", lsf)
+	le.select_all_on_focus = true
+	name_box.add_child(_center(le))
+	var counter := UiKit.label("", 30, UiKit.CREAM, 6)
+	counter.custom_minimum_size = Vector2(620, 40)
+	counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	name_box.add_child(_center(counter))
+	p.body.add_child(name_box)
+	# İstatistikler
+	var bx := UiPopup.box()
+	var items: VBoxContainer = bx.get_node("Items")
+	items.add_child(_stat_row("res://assets/ustbar/altin.png", tr("STAT_COINS"), UiKit.full_number(Progress.coins)))
+	items.add_child(_stat_row("res://assets/ustbar/yildiz.png", tr("STAT_STARS"), UiKit.full_number(Progress.total_stars)))
+	items.add_child(_stat_row("res://assets/nav/nav_ana.png", tr("STAT_LEVEL"), str(Progress.next_level())))
+	items.add_child(_stat_row("res://assets/ustbar/kalp.png", tr("STAT_LIVES"), "%d/%d" % [Progress.lives, Progress.MAX_LIVES]))
+	p.body.add_child(bx)
+	# Kaydet
+	var save := UiKit.button(tr("BTN_SAVE"), "green", Vector2(520, 150), 60)
+	p.body.add_child(UiPopup.centered(save))
+	var re := RegEx.new()
+	re.compile("[^\\p{L}\\p{M}\\p{N} _]")
+	var check := func():
+		var clean := re.sub(le.text, "", true)
+		if clean != le.text:
+			var cp := le.caret_column
+			le.text = clean
+			le.caret_column = mini(cp, clean.length())
+		var n := le.text.strip_edges().length()
+		counter.text = "%d/%d" % [le.text.length(), NAME_MAX]
+		save.disabled = n < 1
+		save.modulate = Color(1, 1, 1, 1.0 if n >= 1 else 0.5)
+	le.text_changed.connect(func(_t): check.call())
+	check.call()
+	save.pressed.connect(func():
+		var nm := le.text.strip_edges()
+		if nm.length() < 1:
+			return
+		Progress.player_name = "" if (Progress.player_name == "" and nm == tr("DEFAULT_NAME")) else nm
+		Progress.avatar = state["avatar"]
+		Progress.save_progress()
+		_refresh_profile_card()
+		p.close())
+	# Kullanıcı kimliği (dokununca kopyalanır)
+	var idl := UiKit.label(tr("USER_ID") % Progress.player_id, 30, UiKit.CREAM, 6)
+	idl.custom_minimum_size = Vector2(0, 50)
+	UiKit.tactile_area(idl, func():
+		DisplayServer.clipboard_set(Progress.player_id)
+		_show_toast(tr("COPIED")))
+	p.body.add_child(idl)
+
+
+func _refresh_profile_card() -> void:
+	if avatar_rect:
+		avatar_rect.texture = load(Progress.avatar_path())
+	_update_lives()
+
+
+func _stat_row(icon: String, title: String, value: String) -> Control:
+	var h := HBoxContainer.new()
+	h.custom_minimum_size = Vector2(640, 70)
+	h.add_theme_constant_override("separation", 18)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(_tex_rect(icon, Vector2(66, 66)))
+	var t := UiKit.label(title, 40, UiKit.BOX_TEXT, 0)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(t)
+	var v := UiKit.label(value, 42, UiKit.BOX_TEXT, 0)
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(v)
+	return h
+
+
+## Yeşil yuvarlak "düzenle" rozeti (kalem).
+func _edit_badge(at: Vector2) -> Control:
+	var c := Control.new()
+	c.position = at - Vector2(34, 34)
+	c.size = Vector2(68, 68)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var d := Panel.new()
+	d.add_theme_stylebox_override("panel", _flat(Color("3fbf2c"), Color("1d5410"), 4, 34))
+	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(_full(d))
+	var pen := Polygon2D.new()
+	pen.color = Color.WHITE
+	pen.polygon = PackedVector2Array([Vector2(-14, 10), Vector2(8, -12), Vector2(14, -6), Vector2(-8, 16), Vector2(-17, 19)])
+	pen.position = Vector2(34, 34)
+	c.add_child(pen)
+	return c
+
+
+## Avatar seçme: 3x3 ızgara, seçili avatar altın çerçeve + tik; Kaydet seçimi geri verir.
+func _open_avatar_picker(current: int, on_pick: Callable) -> void:
+	var p := UiPopup.open(hud_root, tr("AVATAR_TITLE"), 900)
+	var st := {"sel": current}
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 26)
+	grid.add_theme_constant_override("v_separation", 26)
+	var frames := {}
+	var ticks := {}
+	var repaint := func():
+		for i in frames:
+			frames[i].add_theme_stylebox_override("panel", _flat(Color("f3be3c") if i == st["sel"] else Color("0b4a60"),
+				Color("46230f"), 4, 30))
+			ticks[i].visible = i == st["sel"]
+	for i in range(1, 10):
+		var cell := Control.new()
+		cell.custom_minimum_size = Vector2(230, 230)
+		var fr := Panel.new()
+		fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(_full(fr))
+		var cl := Panel.new()
+		cl.add_theme_stylebox_override("panel", _flat(Color("137a96"), Color.TRANSPARENT, 0, 22))
+		cl.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+		cl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cl.position = Vector2(12, 12)
+		cl.size = Vector2(206, 206)
+		cell.add_child(cl)
+		var im := _tex_rect(Progress.avatar_path(i))
+		im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		cl.add_child(_full(im))
+		var tick := _tex_rect("res://assets/ui/tamam.png", Vector2(74, 74))
+		tick.position = Vector2(166, -14)
+		cell.add_child(tick)
+		frames[i] = fr
+		ticks[i] = tick
+		var idx := i
+		UiKit.tactile_area(cell, func():
+			st["sel"] = idx
+			repaint.call())
+		grid.add_child(cell)
+	repaint.call()
+	p.body.add_child(_center(grid))
+	var save := UiKit.button(tr("BTN_SAVE"), "green", Vector2(520, 150), 60)
+	save.pressed.connect(func():
+		on_pick.call(st["sel"])
+		p.close())
+	p.body.add_child(UiPopup.centered(save))
 
 
 func _soon() -> void:
-	toast.text = tr("SOON")
+	_show_toast(tr("SOON"))
+
+
+func _show_toast(t: String) -> void:
+	toast.text = t
 	_flash_toast()
 
 
@@ -718,23 +1083,13 @@ func _celebrate_scene(test := false) -> void:
 	tw.tween_callback(func(): old.visible = false)
 	tw.tween_property(flash, "color:a", 0.0, 0.5)
 	# Şerit ve ışıltılar
-	var ban := TextureRect.new()
-	ban.texture = UiPopup.BANNER
-	ban.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ban.stretch_mode = TextureRect.STRETCH_SCALE
 	var bw := vs.x - 140.0
-	var bh := bw * UiPopup.BANNER.get_height() / UiPopup.BANNER.get_width()
-	ban.size = Vector2(bw, bh)
+	var bh := 190.0
+	var ban := UiKit.banner(tr("NEW_SCENE"), bw, bh, 72)
 	ban.position = Vector2(70, vs.y * 0.3)
 	ban.pivot_offset = ban.size * 0.5
 	ban.scale = Vector2.ZERO
-	ban.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(ban)
-	var tl := _label(tr("NEW_SCENE"), 68, UiKit.CREAM, 14)
-	tl.position = Vector2(bw * 0.12, bh * 0.42 - bh * 0.25)
-	tl.size = Vector2(bw * 0.76, bh * 0.5)
-	UiKit.shrink_to_fit(tl, bw * 0.74, 30)
-	ban.add_child(tl)
 	var sub := _label(tr(s["name"]), 54, Color("fff1a8"), 12)
 	sub.position = Vector2(0, vs.y * 0.3 + bh + 10)
 	sub.size = Vector2(vs.x, 80)
@@ -1008,6 +1363,8 @@ func _open_language() -> void:
 			repaint.call())
 		grid.add_child(holder)
 	repaint.call()
+	scroll.scroll_deadzone = 12
+	UiKit.scroll_friendly(grid)
 	var save := UiKit.button(tr("BTN_SAVE"), "green", Vector2(520, 150), 60)
 	save.pressed.connect(func():
 		p.close()

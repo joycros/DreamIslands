@@ -24,7 +24,7 @@ for p in glob.glob(os.path.join(ROOT, "locale", "*.csv")):
             chars |= set(cell)
 base = TTFont(os.path.join(ROOT, "assets/fonts/Baloo2-ExtraBold.ttf")).getBestCmap()
 want = {c for c in chars if ord(c) not in base and not c.isspace()}
-want |= {chr(c) for c in list(range(0x0400, 0x0460)) + list(range(0x0600, 0x06FF))}
+want |= {chr(c) for c in list(range(0x0400, 0x0460)) + list(range(0x0600, 0x06FF)) + list(range(0x3041, 0x3097)) + list(range(0x30A1, 0x30FB))}
 jobs = [
     ("Nunito[wght].ttf", {"wght": 900}, "fallback_cyrillic.ttf"),
     ("BalooBhaijaan2[wght].ttf", {"wght": 800}, "fallback_arabic.ttf"),

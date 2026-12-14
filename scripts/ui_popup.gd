@@ -6,17 +6,17 @@ extends Control
 
 signal closed
 
-const BANNER := preload("res://assets/ui2/baslik.png")
 const CLOSE := "res://assets/ui2/kapat.png"
 ## Başlık şeridinin gövdenin üstünden taşan kısmı.
-const BANNER_RISE := 92.0
+const BANNER_RISE := 86.0
+const BANNER_H := 168.0
 
 var dim: ColorRect
 var holder: Control
 var panel: PanelContainer
 var body: VBoxContainer
 var close_btn: Control
-var banner: TextureRect
+var banner: Control
 var title_l: Label
 var _closing := false
 
@@ -54,14 +54,9 @@ func _build(title: String, width: float, closable: bool) -> void:
 	body.add_theme_constant_override("separation", 30)
 	panel.add_child(body)
 
-	banner = TextureRect.new()
-	banner.texture = BANNER
-	banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	banner.stretch_mode = TextureRect.STRETCH_SCALE
-	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner = UiKit.banner(title, width, BANNER_H, 62)
 	holder.add_child(banner)
-	title_l = UiKit.label(title, 66, UiKit.CREAM, 14)
-	banner.add_child(title_l)
+	title_l = banner.get_node("Title")
 	if closable:
 		close_btn = UiKit.image_button(CLOSE, Vector2(124, 126), close)
 		holder.add_child(close_btn)
@@ -70,17 +65,12 @@ func _build(title: String, width: float, closable: bool) -> void:
 
 func _fit() -> void:
 	holder.custom_minimum_size = panel.size
-	var bw := panel.size.x + 56.0
-	var bh := minf(bw * BANNER.get_height() / BANNER.get_width(), 250.0)
-	banner.size = Vector2(bw, bh)
-	banner.position = Vector2(-28.0, -BANNER_RISE)
-	# Yazı: şeridin boyalı iç alanının ortası (yüksekliğin ~%42'si), X hesaba katılmaz.
-	title_l.size = Vector2(bw * 0.74, bh * 0.5)
-	title_l.position = Vector2(bw * 0.13, bh * 0.42 - title_l.size.y * 0.5)
-	title_l.add_theme_font_size_override("font_size", 66)
-	UiKit.shrink_to_fit(title_l, bw * 0.72, 30)
+	# Şerit gövdeden biraz dar; X düğmesi sağ uçta, yazı şeridin ortasında.
+	var bw := panel.size.x - 40.0
+	banner.size = Vector2(bw, BANNER_H)
+	banner.position = Vector2(20.0, -BANNER_RISE)
 	if close_btn:
-		close_btn.position = Vector2(panel.size.x - 74.0, -BANNER_RISE - 40.0)
+		close_btn.position = Vector2(panel.size.x - 84.0, -BANNER_RISE - 34.0)
 
 
 func _ready() -> void:

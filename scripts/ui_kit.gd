@@ -170,8 +170,40 @@ static func bottom_inset(vp: Viewport, minimum := 24.0) -> float:
 static func tactile(b: Button) -> void:
 	b.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
 	b.resized.connect(func(): b.pivot_offset = b.size * 0.5)
-	b.button_down.connect(func(): press_down(b))
+	b.button_down.connect(func():
+		b.set_meta("dp", b.get_global_mouse_position())
+		press_down(b))
 	b.button_up.connect(func(): press_up(b))
+	# Kaydırma listesinde parmak sürüklenirse basma sayılmaz (liste kayar).
+	b.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseMotion and b.has_meta("dp") and not b.disabled \
+				and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) \
+				and b.get_global_mouse_position().distance_to(b.get_meta("dp")) > DRAG_CANCEL:
+			b.remove_meta("dp")
+			press_up(b)
+			b.disabled = true
+			_reenable_after_release(b))
+
+
+const DRAG_CANCEL := 26.0
+
+
+static func _reenable_after_release(b: BaseButton) -> void:
+	while is_instance_valid(b) and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		await b.get_tree().process_frame
+	if is_instance_valid(b):
+		await b.get_tree().process_frame
+		if is_instance_valid(b):
+			b.disabled = false
+
+
+## Kaydırma kutusunun içindeki her şeyi dokunmayı yukarı geçirir hâle getirir (PASS):
+## düğmeler yine çalışır, ama parmak sürüklenince kaydırma kutusu da kayar.
+static func scroll_friendly(root: Node) -> void:
+	if root is Control and (root as Control).mouse_filter == Control.MOUSE_FILTER_STOP:
+		(root as Control).mouse_filter = Control.MOUSE_FILTER_PASS
+	for ch in root.get_children():
+		scroll_friendly(ch)
 
 
 ## Herhangi bir alanı (Control) dokunsal düğme yapar. on_tap, parmak alanın içinde kalkınca çağrılır.
@@ -182,12 +214,18 @@ static func tactile_area(c: Control, on_tap: Callable) -> void:
 		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 			if e.pressed:
 				c.set_meta("down", true)
+				c.set_meta("dp", c.get_global_mouse_position())
 				press_down(c)
 			elif c.get_meta("down", false):
 				c.set_meta("down", false)
 				press_up(c)
 				if Rect2(Vector2.ZERO, c.size).has_point(e.position):
-					on_tap.call())
+					on_tap.call()
+		elif e is InputEventMouseMotion and c.get_meta("down", false) \
+				and c.get_global_mouse_position().distance_to(c.get_meta("dp", Vector2.ZERO)) > DRAG_CANCEL:
+			# Sürükleme: basma iptal (kaydırma kutusu kayar)
+			c.set_meta("down", false)
+			press_up(c))
 
 
 static func press_down(c: Control) -> void:
@@ -247,6 +285,105 @@ static func go_scene(from: Node, path: String) -> void:
 
 # ---------------------------------------------------------------- ortak parçalar
 
+const FLAT_BANNER := preload("res://assets/ui2/baslik_duz.png")
+
+## Düz başlık şeridi (9 dilimli, yüksekliği ayrı ayarlanır). Yazı turkuaz iç alanın tam ortasında,
+## sığmazsa küçülür. Dönen Control'ün "Title" çocuğu yazıdır.
+static func banner(text: String, w: float, h := 170.0, font := 64) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(w, h)
+	c.size = Vector2(w, h)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var np := NinePatchRect.new()
+	np.texture = FLAT_BANNER
+	np.patch_margin_left = 170
+	np.patch_margin_right = 80
+	np.patch_margin_top = 72
+	np.patch_margin_bottom = 72
+	np.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Şerit görünür boyutun ~%58'i ölçekte çizilir (kenarlar ince kalsın).
+	c.add_child(np)
+	var l := label(text, font, CREAM, 12)
+	l.name = "Title"
+	c.add_child(l)
+	var lay := func():
+		var k := clampf(c.size.y / 250.0, 0.45, 1.0)
+		np.position = Vector2.ZERO
+		np.scale = Vector2(k, k)
+		np.size = c.size / k
+		# İç turkuaz alan: üstten 49.5, alttan 62 (doku ölçeğinde)
+		var top := 49.5 * k
+		var bot := c.size.y - 62.0 * k
+		var side := 50.0 * k
+		l.position = Vector2(side, top)
+		l.size = Vector2(c.size.x - 2.0 * side, bot - top)
+		l.add_theme_font_size_override("font_size", font)
+		shrink_to_fit(l, c.size.x - 2.0 * side - 20.0, 26)
+	c.resized.connect(lay)
+	lay.call()
+	return c
+
+
+## Kilitli güçlendirici yuvası: soluk gri yuva, içinde güçlendiricinin gri silüeti, sağ altta altın kilit.
+static func locked_slot(icon_path: String, size: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(size, size)
+	c.size = Vector2(size, size)
+	var bg := TextureRect.new()
+	bg.texture = load("res://assets/kilit/yuva_kilitli.png")
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(bg)
+	var ic := TextureRect.new()
+	ic.texture = load(icon_path)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ic.offset_left = size * 0.2
+	ic.offset_top = size * 0.2
+	ic.offset_right = -size * 0.2
+	ic.offset_bottom = -size * 0.2
+	ic.material = _silhouette_mat()
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(ic)
+	var lk := TextureRect.new()
+	lk.texture = load("res://assets/kilit/kilit.png")
+	lk.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	lk.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	lk.size = Vector2(size * 0.42, size * 0.42)
+	lk.position = Vector2(size * 0.62, size * 0.58)
+	lk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(lk)
+	return c
+
+
+static var _sil_mat: ShaderMaterial
+
+
+static func _silhouette_mat() -> ShaderMaterial:
+	if _sil_mat == null:
+		var sh := Shader.new()
+		sh.code = """shader_type canvas_item;
+void fragment() {
+	vec4 t = texture(TEXTURE, UV);
+	float g = dot(t.rgb, vec3(0.3, 0.59, 0.11));
+	COLOR = vec4(vec3(0.42 + g * 0.25), t.a * 0.55);
+}"""
+		_sil_mat = ShaderMaterial.new()
+		_sil_mat.shader = sh
+	return _sil_mat
+
+
+## Şeridin yazısını değiştirir (sığma yeniden hesaplanır).
+static func set_banner_text(b: Control, text: String, font := 64) -> void:
+	var l: Label = b.get_node("Title")
+	l.text = text
+	l.add_theme_font_size_override("font_size", font)
+	var side := 50.0 * clampf(b.size.y / 250.0, 0.45, 1.0)
+	shrink_to_fit(l, b.size.x - 2.0 * side - 20.0, 26)
+
 ## Ortalanmış, dış çizgili yazı.
 static func label(text: String, size: int, col := CREAM, outline := 10, outline_col := INK) -> Label:
 	var l := Label.new()
@@ -290,16 +427,37 @@ static func image_button(path: String, size: Vector2, on_tap: Callable) -> Contr
 	return c
 
 
-## Büyük sayıları kısaltır: 99.999'a kadar tam, sonra 150K, 1.2M, 3.4B.
+## Büyük sayıları kısaltır: 1000'den küçükse tam, sonra 1.1K, 12.3K, 150K, 1.2M, 3.4B.
+## Hep AŞAĞI yuvarlar (1999 → 1.9K): oyuncu sahip olduğundan fazlasını görmesin.
 static func short_number(n: int) -> String:
-	if n < 100000:
+	if n < 1000:
 		return str(n)
-	if n < 1000000:
-		return "%dK" % (n / 1000)
-	if n < 1000000000:
-		var m := n / 1000000.0
-		return ("%.1fM" % m).replace(".0M", "M") if m < 100 else "%dM" % int(m)
-	return ("%.1fB" % (n / 1000000000.0)).replace(".0B", "B")
+	var units := [[1000000000, "B"], [1000000, "M"], [1000, "K"]]
+	for u in units:
+		var d: int = u[0]
+		if n >= d:
+			var whole := n / d
+			if whole >= 100:
+				return "%d%s" % [whole, u[1]]
+			var tenth := (n % d) * 10 / d
+			return ("%d%s" % [whole, u[1]]) if tenth == 0 else ("%d.%d%s" % [whole, tenth, u[1]])
+	return str(n)
+
+
+## Tam sayı, dile uygun binlik ayraçla (12.345 / 12,345 / 12 345).
+static func full_number(n: int) -> String:
+	var sep := ","
+	match TranslationServer.get_locale().substr(0, 2):
+		"tr", "de", "nl", "id", "it", "es", "pt":
+			sep = "."
+		"fr", "pl", "ru":
+			sep = " "
+	var s := str(absi(n))
+	var out := ""
+	while s.length() > 3:
+		out = sep + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return ("-" if n < 0 else "") + s + out
 
 
 ## Kalan süreyi "12:34" ya da "1:02:03" biçiminde yazar.

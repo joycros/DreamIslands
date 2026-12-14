@@ -20,9 +20,11 @@ func _ready() -> void:
 
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
-	bg.color = BG
+	# Android açılışındaki simge zemininden (mavi) Joycros moruna yumuşak geçiş
+	bg.color = Color(0.133333, 0.666667, 0.941176)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	bg.create_tween().tween_property(bg, "color", BG, 0.3)
 
 	stage = Node2D.new()
 	add_child(stage)

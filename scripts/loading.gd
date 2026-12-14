@@ -147,7 +147,13 @@ func _process(delta: float) -> void:
 		for t in TARGETS:
 			ResourceLoader.load_threaded_get(t)
 		await get_tree().create_timer(0.15).timeout
-		UiKit.go_scene(self, "res://scenes/menu.tscn")
+		# İlk kurulum (hiç bölüm bitmemiş): ana menü yerine doğrudan 1. bölüm (giriş penceresi yok).
+		# Bölüm bitince ya da çıkınca ana menüye dönülür.
+		if Progress.is_first_run():
+			Progress.current = 1
+			UiKit.go_scene(self, "res://scenes/game.tscn")
+		else:
+			UiKit.go_scene(self, "res://scenes/menu.tscn")
 
 
 func _pick_tip() -> String:

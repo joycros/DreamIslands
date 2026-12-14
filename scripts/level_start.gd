@@ -10,8 +10,8 @@ const COLOR_TEX := {
 	"alev": "res://assets/tiles/alev.png",
 	"box": "res://assets/obstacles/sandik1.png",
 	"chain": "res://assets/obstacles/zincir.png",
-	"shadow": "res://assets/obstacles/golge.png",
-	"jar": "res://assets/obstacles/kavanoz.png",
+	"shadow": "res://assets/cimen/ikon_acik.png",
+	"jar": "res://assets/obstacles/vazo.png",
 	"gold": "res://assets/ui/altin.png",
 }
 const BOOSTER_TEX := {
@@ -173,27 +173,10 @@ static func _booster_slot(k: String, unlocked: bool, chosen: Dictionary, on_buy:
 	tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.add_child(tick)
 	if not unlocked:
-		icon.modulate = Color(0.45, 0.45, 0.55)
-		disc.modulate = Color(0.6, 0.62, 0.66)
-		badge.visible = false
-		var lock := TextureRect.new()
-		lock.texture = load("res://assets/ui/kilit_yuva.png")
-		lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		lock.set_anchors_preset(Control.PRESET_FULL_RECT)
-		lock.offset_left = 30
-		lock.offset_top = 22
-		lock.offset_right = -30
-		lock.offset_bottom = -38
-		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		c.add_child(lock)
-		var ll := UiKit.label(tr_("SLOT_LEVEL") % Progress.BOOSTER_UNLOCK, 40, UiKit.CREAM, 9)
-		ll.set_anchors_preset(Control.PRESET_FULL_RECT)
-		ll.offset_top = size * 0.42
-		ll.offset_bottom = -size * 0.2
-		c.add_child(ll)
-		UiKit.tactile_area(c, func(): pass)
-		return c
+		c.free()
+		var ls := UiKit.locked_slot(BOOSTER_TEX[k], size)
+		UiKit.tactile_area(ls, func(): pass)
+		return ls
 	if have <= 0:
 		bsb.bg_color = Color("3fbf2c")
 		bl.text = "+"

@@ -6,8 +6,8 @@ signal closed
 
 const DATA := {
 	"box": {"tex": "res://assets/obstacles/sandik1.png", "name": "OB_BOX", "text": "OB_BOX_TEXT"},
-	"shadow": {"tex": "res://assets/obstacles/golge2.png", "name": "OB_FOG", "text": "OB_FOG_TEXT"},
-	"jar": {"tex": "res://assets/obstacles/kavanoz.png", "name": "OB_JAR", "text": "OB_JAR_TEXT"},
+	"shadow": {"tex": "res://assets/cimen/ikon_acik.png", "name": "OB_GRASS", "text": "OB_GRASS_TEXT"},
+	"jar": {"tex": "res://assets/obstacles/vazo.png", "name": "OB_JAR", "text": "OB_JAR_TEXT"},
 }
 
 var kind := "box"

@@ -41,6 +41,11 @@ var stars := {}
 ## Görülen tanıtım/öğretici ekranları.
 var seen := {}
 var player_id := ""
+## Oyuncunun adı ("" = dile göre varsayılan "Kâşif") ve seçtiği avatar (1-9).
+var player_name := ""
+var avatar := 1
+## Toplam yıldız: bölümlerde en iyi yıldız artınca sadece fark eklenir (tekrar oynayıp kasılamaz).
+var total_stars := 0
 ## Ana sayfada verilecek güçlendirici hediyesi ("" = yok).
 var pending_gift := ""
 var unlocked := 1
@@ -127,8 +132,32 @@ func best_stars(n: int) -> int:
 
 
 func set_stars(n: int, s: int) -> void:
-	stars[str(n)] = maxi(best_stars(n), s)
+	var old := best_stars(n)
+	if s > old:
+		total_stars += s - old
+	stars[str(n)] = maxi(old, s)
 	save_progress()
+
+
+func _sum_best_stars() -> int:
+	var t := 0
+	for k in stars:
+		t += int(stars[k])
+	return t
+
+
+## Hiç bölüm bitirmemiş (ilk kurulum) oyuncu.
+func is_first_run() -> bool:
+	return completed.is_empty()
+
+
+## Görünen ad: kayıtlı ad yoksa dile göre "Kâşif".
+func display_name() -> String:
+	return player_name if player_name != "" else tr("DEFAULT_NAME")
+
+
+func avatar_path(i := -1) -> String:
+	return "res://assets/avatar/avatar_%d.png" % clampi(avatar if i < 0 else i, 1, 9)
 
 
 func was_seen(key: String) -> bool:
@@ -176,6 +205,9 @@ func save_progress() -> void:
 			"seen": seen.keys(),
 			"player_id": player_id,
 			"pending_gift": pending_gift,
+			"player_name": player_name,
+			"avatar": avatar,
+			"total_stars": total_stars,
 		}))
 
 
@@ -212,4 +244,8 @@ func load_progress() -> void:
 		seen[str(k)] = true
 	player_id = str(data.get("player_id", ""))
 	pending_gift = str(data.get("pending_gift", ""))
+	player_name = str(data.get("player_name", ""))
+	avatar = clampi(int(data.get("avatar", 1)), 1, 9)
+	# Eski kayıtta toplam yoksa: şimdiye kadarki en iyi yıldızların toplamı.
+	total_stars = int(data.get("total_stars", _sum_best_stars()))
 	refresh_lives()
