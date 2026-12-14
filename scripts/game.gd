@@ -40,6 +40,13 @@ var tex_fog: Array[Texture2D] = []
 var tex_plank: Texture2D
 var tex_db := {}
 var tex_dot: Texture2D
+## Efekt kalitesi (1 = tam). Telefon yavaşlarsa (fps düşerse) kendiliğinden azalır, toparlanınca artar.
+var fxq := 1.0
+var fps_t := 0.0
+var fps_frames := 0
+## Yerçekimiyle uçan parçalar tek listede güncellenir (her parça için ayrı animasyon yerine: daha hafif).
+var flyers: Array = []
+var goal_fly_live := 0
 var debris_live := 0
 const ROCKET_STEP := 0.05
 const ROCKET_IGNITE := 0.14
@@ -856,6 +863,8 @@ func load_level_data(n: int) -> Dictionary:
 
 
 func start_level(n: int, with_tutorial := true, with_tip := true) -> void:
+	goal_fly_live = 0
+	flyers.clear()
 	if not test_mode:
 		CrashLog.crumb("bölüm %d başlıyor" % n)
 	level_num = n
@@ -2025,6 +2034,8 @@ func break_jar(c: Vector2i) -> void:
 
 ## Sandıktan kopan çapraz tahta: dönerek aşağı düşer ve kaybolur.
 func _drop_plank(box_sprite: Sprite2D, mirrored: bool) -> void:
+	if not _fx_ok():
+		return
 	var p := Sprite2D.new()
 	p.texture = tex_plank
 	p.flip_h = mirrored
@@ -2645,6 +2656,8 @@ func _prewarm_fx() -> void:
 
 ## Küçük sönen ışık noktası (iz için). Yıldız biçimi değil: taşlarla karışmasın.
 func _spark_at(at: Vector2, col: Color) -> void:
+	if not _fx_ok():
+		return
 	var sp := Sprite2D.new()
 	sp.texture = tex_dot
 	sp.material = fx_add
@@ -2662,8 +2675,9 @@ func _spark_at(at: Vector2, col: Color) -> void:
 
 ## Işık noktaları dışa saçılır (taşın renginde).
 func _dots_burst(at: Vector2, col: Color, n: int, dist_cells: float, size_cells := 0.16) -> void:
-	if fast_mode or debris_live > 150:
+	if fast_mode or not _fx_ok(n):
 		return
+	n = maxi(2, int(n * fxq))
 	for i in n:
 		var d := Sprite2D.new()
 		d.texture = tex_dot
@@ -2684,7 +2698,7 @@ func _dots_burst(at: Vector2, col: Color, n: int, dist_cells: float, size_cells 
 
 ## Genişleyen ışık halkası.
 func _ring_at(at: Vector2, col: Color, cells: float, dur := 0.3, delay := 0.0) -> void:
-	if fast_mode:
+	if fast_mode or not _fx_ok():
 		return
 	var r := Sprite2D.new()
 	r.texture = tex_fx["ring"]
@@ -3394,6 +3408,11 @@ func goal_hit(key: String, from_global: Vector2, tex: Texture2D) -> void:
 		update_hud()
 		return
 	var icon: Control = goal_icons[key]
+	# Aynı anda en fazla birkaç simge uçar; fazlası sayaçtan doğrudan düşer (telefon kasmasın).
+	if goal_fly_live >= int(4 + 10 * fxq):
+		update_hud()
+		return
+	goal_fly_live += 1
 	var target := icon.get_global_rect().get_center()
 	var s := Sprite2D.new()
 	s.texture = tex
@@ -3405,6 +3424,7 @@ func goal_hit(key: String, from_global: Vector2, tex: Texture2D) -> void:
 	tw.tween_property(s, "position", target, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(s, "scale", _scale_for(tex, 0.5), 0.45)
 	tw.tween_callback(func():
+		goal_fly_live -= 1
 		s.queue_free()
 		update_hud()
 		_pop(icon))
@@ -3709,6 +3729,8 @@ func _bonus_coins(at: Vector2) -> void:
 # ================================================================ ipucu
 
 func _process(delta: float) -> void:
+	_update_flyers(delta)
+	_update_fxq(delta)
 	if rt_on and (not game_over or bonus_rt):
 		var t0 := Time.get_ticks_usec()
 		_rt_tick(delta)
@@ -3947,12 +3969,15 @@ func _fx_tile_pop(at: Vector2, col: int, tc: Color) -> void:
 func _debris(at: Vector2, names: Array, count: int, size_cells: float, speed: Vector2, life: float, delay := 0.0, any_dir := false) -> void:
 	if fast_mode:
 		return
-	if debris_live > 200:
+	var cap := 160.0 * fxq
+	if debris_live > cap or not _fx_ok(count):
 		return
-	elif debris_live > 150:
+	elif debris_live > cap * 0.7:
 		count = mini(count, 1)
-	elif debris_live > 90:
+	elif debris_live > cap * 0.45:
 		count = maxi(1, count / 2)
+	elif fxq < 0.8:
+		count = maxi(1, int(count * fxq))
 	var order := names.duplicate()
 	order.shuffle()
 	for i in count:
@@ -3974,7 +3999,7 @@ func _debris(at: Vector2, names: Array, count: int, size_cells: float, speed: Ve
 
 ## Toz bulutu: yerinde büyüyerek söner.
 func _dust(at: Vector2, n: int, col: Color, size_cells := 0.7) -> void:
-	if fast_mode:
+	if fast_mode or not _fx_ok(n):
 		return
 	for i in n:
 		var d := Sprite2D.new()
@@ -3995,11 +4020,15 @@ func _dust(at: Vector2, n: int, col: Color, size_cells := 0.7) -> void:
 
 ## Kısa parlama (yumuşak ışık topu).
 func _flash(at: Vector2, col: Color, cells: float) -> void:
+	if fast_mode or not _fx_ok():
+		return
+	# Büyük ışıklar ekranın tamamını boyar (telefonda en pahalı iş): boyut sınırlanır.
+	cells = minf(cells, 2.0 + 2.5 * fxq)
 	var g := Sprite2D.new()
 	g.texture = tex_fx["glow"]
 	g.material = fx_add
 	g.position = at
-	g.modulate = Color(col.lightened(0.4), 0.85)
+	g.modulate = Color(col.lightened(0.4), 0.7)
 	var sc := CELL * cells / 128.0
 	g.scale = Vector2(sc, sc) * 0.5
 	g.z_index = 4
@@ -4203,21 +4232,57 @@ func _fx_chunks(at: Vector2, _cols: Array) -> void:
 
 ## Yerçekimiyle uçan parça: önce fırlar, sonra düşer ve söner.
 func _fly_gravity(s: Node2D, v: Vector2, life: float, delay := 0.0) -> void:
-	var start := s.position
-	var spin := randf_range(-8.0, 8.0)
-	var g := CELL * 14.0
-	var tw := s.create_tween()
 	if delay > 0.0:
 		s.visible = false
-		tw.tween_interval(delay)
-		tw.tween_callback(func(): s.visible = true)
-	tw.tween_method(func(t: float):
-		if not is_instance_valid(s):
-			return
-		s.position = start + v * t + Vector2(0, 0.5 * g * t * t)
-		s.rotation += spin * 0.016
-		s.modulate.a = clampf((life - t) / (life * 0.35), 0.0, 1.0), 0.0, life, life)
-	tw.tween_callback(s.queue_free)
+	flyers.append({"n": s, "p0": s.position, "v": v, "life": life, "t": -delay, "spin": randf_range(-8.0, 8.0)})
+
+
+func _update_flyers(delta: float) -> void:
+	if flyers.is_empty():
+		return
+	var g := CELL * 14.0
+	var keep: Array = []
+	for f in flyers:
+		var n = f["n"]
+		if not is_instance_valid(n):
+			continue
+		f["t"] += delta
+		var t: float = f["t"]
+		if t < 0.0:
+			keep.append(f)
+			continue
+		var life: float = f["life"]
+		if t >= life:
+			n.queue_free()
+			continue
+		n.visible = true
+		n.position = f["p0"] + f["v"] * t + Vector2(0, 0.5 * g * t * t)
+		n.rotation += f["spin"] * delta
+		n.modulate.a = clampf((life - t) / (life * 0.35), 0.0, 1.0)
+		keep.append(f)
+	flyers = keep
+
+
+## Efekt bütçesi: ekranda çok efekt varsa ya da telefon yavaşladıysa süs efektleri atlanır.
+func _fx_ok(cost := 1) -> bool:
+	return fx_root.get_child_count() + cost < int(240.0 * fxq)
+
+
+func _update_fxq(delta: float) -> void:
+	fps_t += delta / maxf(Engine.time_scale, 0.01)
+	fps_frames += 1
+	if fps_t < 0.5:
+		return
+	var fps := fps_frames / fps_t
+	fps_t = 0.0
+	fps_frames = 0
+	var old := fxq
+	if fps < 45.0:
+		fxq = maxf(0.3, fxq - (0.2 if fps < 35.0 else 0.1))
+	elif fps > 56.0:
+		fxq = minf(1.0, fxq + 0.05)
+	if fxq < old - 0.05:
+		CrashLog.crumb("fps %d: efektler azaltildi (%.1f)" % [int(fps), fxq])
 
 
 ## Roket: önce yerinde titreyip parlar (ateşleme), sonra iki koniye ayrılır; koniler zıt yönlere uçar,
@@ -4347,6 +4412,10 @@ func _fx_bomb(c: Vector2i, radius_cells: float) -> void:
 	_flash(at, Color(1, 0.95, 0.75), radius_cells * 2.6)
 	_debris(at, ["bomba_kabuk1", "bomba_kabuk2", "bomba_kabuk3", "bomba_kabuk4", "bomba_yildiz", "bomba_fitil"], 6, 0.5, Vector2(2.6, 4.6), 0.9, 0.0, true)
 	_dust(at, 2, Color(1, 0.95, 0.85, 0.8), radius_cells * 0.6)
+	_shake(5.0 + radius_cells * 3.0)
+	# Aynı anda çok bomba patlıyorsa halka/kıvılcım atlanır: ekran beyaza boğulmasın, telefon kasmasın.
+	if not _fx_ok(14):
+		return
 	for i in 2:
 		var r := Sprite2D.new()
 		r.texture = tex_fx["ring"]
@@ -4362,7 +4431,7 @@ func _fx_bomb(c: Vector2i, radius_cells: float) -> void:
 		tw.tween_property(r, "scale", Vector2(target, target), 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_property(r, "modulate:a", 0.0, 0.34).set_ease(Tween.EASE_IN)
 		tw.chain().tween_callback(r.queue_free)
-	for i in 10:
+	for i in int(10 * fxq):
 		var sp := Sprite2D.new()
 		sp.texture = tex_dot
 		sp.material = fx_add
@@ -4378,7 +4447,6 @@ func _fx_bomb(c: Vector2i, radius_cells: float) -> void:
 		tw2.tween_property(sp, "modulate:a", 0.0, 0.35).set_ease(Tween.EASE_IN)
 		tw2.tween_property(sp, "rotation", PI, 0.35)
 		tw2.chain().tween_callback(sp.queue_free)
-	_shake(5.0 + radius_cells * 3.0)
 
 
 func _fx_ring(c: Vector2i, radius_cells: float) -> void:
