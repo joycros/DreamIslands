@@ -1,9 +1,13 @@
-**Dream Islands: Mystery Puzzles** (Rüya Adaları: Gizemli Bulmacalar)
-
-- Yeni ad, logo, uygulama simgesi ve güneşli yükleme ekranı (açılan çubuk + yüzde + ipucu)
-- Tek tasarım ailesi: turkuaz pencereler, altın başlık şeridi, yeşil/kırmızı/turkuaz butonlar; yazılar ortalı ve sığmazsa küçülür
-- Yeni ana menü: bölgenin açılan sahnesi, üst çubuk, alt menü (Mağaza, Koleksiyonlar, Ana Menü, Sıralama, Takım)
-- Kâşif Günlüğü, yeni sahne kutlaması, bölge sonu ekranı; 1. bölgenin 4 sahnesi
-- Yeni ayarlar ve dil pencereleri; 14 dil, telefonun diline göre otomatik
-- Yeni "Bölüm Tamamlandı" sevinç ekranı; "Hazine Yağmuru"
-- Geri tuşu: menüde "Oyundan Çık?", bölümde "Bölümden Çık?"; kırmızı buton artık "Çık"
+- Yeni alt menü: altın kenarlı yüzen kapsül, seçili sekme baloncuk; Bölüm düğmesi üstünde "Güneş Adası X/20" şeridi
+- Yeni üst bar: profil kartı (avatar, ad, yıldız), altın ve can yan yana, sayı kısaltma (1.1K)
+- Profil penceresi (ad değiştirme 1-10 karakter) ve 9 avatar arasından seçim
+- Yıldız sayacı: bölümlerde kazanılan en iyi yıldızlar birikir
+- Sis yerine çimen (açık / koyu) ve kar katı; dama desenli mavi tahta
+- Kavanoz yerine Antik Vazo
+- Düz başlık şeritleri; "Bölüm Tamamlandı" ekranın üst kısmında
+- Sevinç ekranı: sarsıntı yok, kenarlarda boşluk yok, yumuşak ışıklar
+- Dil listesi ve Kâşif Günlüğü kaydırma düzeltildi; sahneler tam ekran açılır
+- Kilitli güçlendirici yuvaları yenilendi
+- Uygulama simgesi açılışta görünür
+- İlk kurulumda oyun doğrudan 1. bölümle başlar
+- Bölüm açılışında taşlar ortadan dalga hâlinde gelir
