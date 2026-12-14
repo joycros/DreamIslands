@@ -1,79 +1,144 @@
 class_name UiKit
 extends RefCounted
-## Ortak arayüz görselleri: ChatGPT ile çizilen butonlar ve paneller (9 dilimli).
+## Ortak arayüz ailesi (v0.8): turkuaz gövde, altın çerçeve, kalın koyu çizgi, krem iç kutu.
+## Butonlar: yeşil (ana iş), kırmızı (tehlikeli iş), turkuaz (ikincil). Eski "orange"/"purple" adları turkuaza gider.
 
 const BUTTONS := {
-	"green": preload("res://assets/ui/btn_yesil.png"),
-	"orange": preload("res://assets/ui/btn_turuncu.png"),
-	"purple": preload("res://assets/ui/btn_mor.png"),
-	"red": preload("res://assets/ui/btn_kirmizi.png"),
+	"green": preload("res://assets/ui2/btn_yesil.png"),
+	"red": preload("res://assets/ui2/btn_kirmizi.png"),
+	"teal": preload("res://assets/ui2/btn_turkuaz.png"),
 }
+const SQUARE := preload("res://assets/nav/nav_secili.png")
+const SQUARE_SMALL := preload("res://assets/ui2/kare.png")
 const OUTLINES := {
 	"green": Color("1d5410"),
-	"orange": Color("7a3a08"),
-	"purple": Color("2e0f6e"),
 	"red": Color("6e0a0a"),
+	"teal": Color("0d3b4f"),
 }
-const PANEL := preload("res://assets/ui/panel_a.png")
+## Yazı renkleri
+const CREAM := Color("fff6e1")
+const INK := Color("1e2a3c")
+const BOX_TEXT := Color("24466a")
+const PANEL := preload("res://assets/ui2/pencere.png")
+const BOX := preload("res://assets/ui2/kutu.png")
 const PORTRAIT_FRAME := preload("res://assets/ui/portre_cerceve.png")
+
+
+static func _kind(kind: String) -> String:
+	if kind in BUTTONS:
+		return kind
+	return "teal"
 
 
 ## Renge göre buton türü (eski renk kodlarıyla uyumlu).
 static func kind_for(bg: Color) -> String:
 	if bg.g > bg.r and bg.g > bg.b:
 		return "green"
-	if bg.r > bg.b and bg.r > 0.7:
-		return "orange"
-	return "purple"
+	if bg.r > 0.7 and bg.g < 0.4:
+		return "red"
+	return "teal"
 
 
 static func button_style(kind: String, square := false, tint := Color.WHITE) -> StyleBoxTexture:
+	kind = _kind(kind)
 	var sb := StyleBoxTexture.new()
-	sb.texture = BUTTONS[kind]
-	var side := 66 if square else 90
-	sb.texture_margin_left = side
-	sb.texture_margin_right = side
-	sb.texture_margin_top = 56
-	sb.texture_margin_bottom = 66
-	sb.content_margin_left = 30
-	sb.content_margin_right = 30
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 22
+	if square:
+		sb.texture = SQUARE_SMALL
+		for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+			sb.set_texture_margin(side, 40)
+		sb.content_margin_left = 16
+		sb.content_margin_right = 16
+		sb.content_margin_top = 8
+		sb.content_margin_bottom = 16
+		if kind == "green":
+			tint = Color(0.62, 1.0, 0.45) * tint
+		elif kind == "red":
+			tint = Color(1.0, 0.5, 0.45) * tint
+	else:
+		sb.texture = BUTTONS[kind]
+		sb.texture_margin_left = 74
+		sb.texture_margin_right = 74
+		sb.texture_margin_top = 40
+		sb.texture_margin_bottom = 48
+		sb.content_margin_left = 40
+		sb.content_margin_right = 40
+		# Butonun boyalı iç alanı resmin %46'sında ortalanır: yazı biraz yukarıda durur.
+		sb.content_margin_top = 4
+		sb.content_margin_bottom = 18
 	sb.modulate_color = tint
 	return sb
 
 
 static func style_button(b: Button, kind: String) -> void:
+	kind = _kind(kind)
 	var square := b.custom_minimum_size.x > 0 and b.custom_minimum_size.x < 260
 	b.add_theme_stylebox_override("normal", button_style(kind, square))
 	b.add_theme_stylebox_override("hover", button_style(kind, square))
 	b.add_theme_stylebox_override("focus", button_style(kind, square))
-	b.add_theme_stylebox_override("pressed", button_style(kind, square, Color(0.82, 0.82, 0.82)))
-	b.add_theme_stylebox_override("disabled", button_style("purple", square, Color(0.45, 0.42, 0.55)))
+	b.add_theme_stylebox_override("pressed", button_style(kind, square, Color(0.85, 0.85, 0.85)))
+	b.add_theme_stylebox_override("disabled", button_style("teal", square, Color(0.5, 0.52, 0.56)))
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(c, Color.WHITE)
-	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.45))
+		b.add_theme_color_override(c, CREAM)
+	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.5))
 	b.add_theme_color_override("font_outline_color", OUTLINES[kind])
-	b.add_theme_constant_override("outline_size", 10)
-	b.add_theme_color_override("font_shadow_color", Color(OUTLINES[kind], 0.7))
+	b.add_theme_constant_override("outline_size", 12)
+	b.add_theme_color_override("font_shadow_color", Color(OUTLINES[kind], 0.6))
 	b.add_theme_constant_override("shadow_offset_x", 0)
 	b.add_theme_constant_override("shadow_offset_y", 4)
-	b.add_theme_constant_override("shadow_outline_size", 10)
+	b.add_theme_constant_override("shadow_outline_size", 12)
+	fit_button_text(b)
 
 
-## Kurdeleli altın çerçeveli krem panel. Başlık kurdelenin üstüne gelir.
+## Uzun yazılar butona sığana kadar küçülür (her dilde taşmasın diye).
+static func fit_button_text(b: Button) -> void:
+	var fit := func():
+		var font: Font = b.get_theme_font("font")
+		var fs: int = b.get_meta("base_fs", b.get_theme_font_size("font_size"))
+		b.set_meta("base_fs", fs)
+		var avail := b.size.x - 90.0
+		if avail <= 0 or b.text == "":
+			return
+		var s := fs
+		while s > 22 and font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x > avail:
+			s -= 2
+		b.add_theme_font_size_override("font_size", s)
+	if not b.resized.is_connected(fit):
+		b.resized.connect(fit)
+
+
+## Turkuaz pencere gövdesi (9 dilimli).
 static func panel_style() -> StyleBoxTexture:
 	var sb := StyleBoxTexture.new()
 	sb.texture = PANEL
-	sb.texture_margin_left = 60
-	sb.texture_margin_right = 60
-	sb.texture_margin_top = 150
-	sb.texture_margin_bottom = 70
-	sb.content_margin_left = 24
-	sb.content_margin_right = 24
-	sb.content_margin_top = 38
-	sb.content_margin_bottom = 26
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		sb.set_texture_margin(side, 90)
+	sb.content_margin_left = 56
+	sb.content_margin_right = 56
+	sb.content_margin_top = 40
+	sb.content_margin_bottom = 56
 	return sb
+
+
+## Krem iç kutu (9 dilimli).
+static func box_style() -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = BOX
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		sb.set_texture_margin(side, 60)
+	sb.content_margin_left = 40
+	sb.content_margin_right = 40
+	sb.content_margin_top = 34
+	sb.content_margin_bottom = 34
+	return sb
+
+
+## Etiketin yazısı genişliğe sığana kadar küçülür (tek satırlık başlıklar için).
+static func shrink_to_fit(l: Label, max_w: float, min_size := 24) -> void:
+	var font: Font = l.get_theme_font("font")
+	var fs := l.get_theme_font_size("font_size")
+	while fs > min_size and font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > max_w:
+		fs -= 2
+	l.add_theme_font_size_override("font_size", fs)
 
 
 ## Kamera çentiği / durum çubuğu için üst boşluk (oyun koordinatlarında).
@@ -168,7 +233,7 @@ static func go_scene(from: Node, path: String) -> void:
 	layer.layer = 100
 	from.get_tree().root.add_child(layer)
 	var cover := ColorRect.new()
-	cover.color = Color(0.05, 0.02, 0.15, 0.0)
+	cover.color = Color(0.02, 0.08, 0.12, 0.0)
 	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cover.mouse_filter = Control.MOUSE_FILTER_STOP
 	layer.add_child(cover)
@@ -183,7 +248,7 @@ static func go_scene(from: Node, path: String) -> void:
 # ---------------------------------------------------------------- ortak parçalar
 
 ## Ortalanmış, dış çizgili yazı.
-static func label(text: String, size: int, col := Color.WHITE, outline := 10, outline_col := Color("2a1458")) -> Label:
+static func label(text: String, size: int, col := CREAM, outline := 10, outline_col := INK) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -223,6 +288,18 @@ static func image_button(path: String, size: Vector2, on_tap: Callable) -> Contr
 	c.add_child(t)
 	tactile_area(c, on_tap)
 	return c
+
+
+## Büyük sayıları kısaltır: 99.999'a kadar tam, sonra 150K, 1.2M, 3.4B.
+static func short_number(n: int) -> String:
+	if n < 100000:
+		return str(n)
+	if n < 1000000:
+		return "%dK" % (n / 1000)
+	if n < 1000000000:
+		var m := n / 1000000.0
+		return ("%.1fM" % m).replace(".0M", "M") if m < 100 else "%dM" % int(m)
+	return ("%.1fB" % (n / 1000000000.0)).replace(".0B", "B")
 
 
 ## Kalan süreyi "12:34" ya da "1:02:03" biçiminde yazar.

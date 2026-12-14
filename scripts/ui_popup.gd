@@ -1,15 +1,23 @@
 class_name UiPopup
 extends Control
-## Ortak pencere: arka plan kararır, kurdeleli altın panel zıplayarak açılır, sağ üstte kapatma düğmesi.
+## Ortak pencere (v0.8): arka plan kararır, turkuaz gövde zıplayarak açılır; üstte altın çerçeveli
+## başlık şeridi, sağ üstte kırmızı X. İçerik gövdenin içinde, istenirse krem kutuda.
 ## Kullanım: var p := UiPopup.open(parent, "Başlık"); p.body.add_child(...)
 
 signal closed
+
+const BANNER := preload("res://assets/ui2/baslik.png")
+const CLOSE := "res://assets/ui2/kapat.png"
+## Başlık şeridinin gövdenin üstünden taşan kısmı.
+const BANNER_RISE := 92.0
 
 var dim: ColorRect
 var holder: Control
 var panel: PanelContainer
 var body: VBoxContainer
 var close_btn: Control
+var banner: TextureRect
+var title_l: Label
 var _closing := false
 
 
@@ -24,7 +32,7 @@ func _build(title: String, width: float, closable: bool) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	dim = ColorRect.new()
-	dim.color = Color(0.03, 0.01, 0.1, 0.75)
+	dim.color = Color(0.02, 0.06, 0.1, 0.72)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(dim)
@@ -37,33 +45,42 @@ func _build(title: String, width: float, closable: bool) -> void:
 	center.add_child(holder)
 	panel = PanelContainer.new()
 	var sb := UiKit.panel_style()
-	sb.content_margin_left = 50
-	sb.content_margin_right = 50
-	sb.content_margin_top = 40
-	sb.content_margin_bottom = 76
+	# Başlık şeridinin altında kalan pay
+	sb.content_margin_top = 150
 	panel.add_theme_stylebox_override("panel", sb)
 	panel.custom_minimum_size = Vector2(width, 0)
 	holder.add_child(panel)
 	body = VBoxContainer.new()
-	body.add_theme_constant_override("separation", 28)
+	body.add_theme_constant_override("separation", 30)
 	panel.add_child(body)
-	# Başlık kurdeleye sığsın: uzun başlıklarda yazı küçülür.
-	var fs := 60
-	if title.length() > 13:
-		fs = maxi(40, int(60.0 * 13.0 / title.length()))
-	var tl := UiKit.label(title, fs, Color.WHITE, 14)
-	tl.custom_minimum_size = Vector2(0, 84)
-	body.add_child(tl)
+
+	banner = TextureRect.new()
+	banner.texture = BANNER
+	banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	banner.stretch_mode = TextureRect.STRETCH_SCALE
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(banner)
+	title_l = UiKit.label(title, 66, UiKit.CREAM, 14)
+	banner.add_child(title_l)
 	if closable:
-		close_btn = UiKit.image_button("res://assets/ui/btn_kapat.png", Vector2(120, 120), close)
+		close_btn = UiKit.image_button(CLOSE, Vector2(124, 126), close)
 		holder.add_child(close_btn)
 	panel.resized.connect(_fit)
 
 
 func _fit() -> void:
 	holder.custom_minimum_size = panel.size
+	var bw := panel.size.x + 56.0
+	var bh := minf(bw * BANNER.get_height() / BANNER.get_width(), 250.0)
+	banner.size = Vector2(bw, bh)
+	banner.position = Vector2(-28.0, -BANNER_RISE)
+	# Yazı: şeridin boyalı iç alanının ortası (yüksekliğin ~%42'si), X hesaba katılmaz.
+	title_l.size = Vector2(bw * 0.74, bh * 0.5)
+	title_l.position = Vector2(bw * 0.13, bh * 0.42 - title_l.size.y * 0.5)
+	title_l.add_theme_font_size_override("font_size", 66)
+	UiKit.shrink_to_fit(title_l, bw * 0.72, 30)
 	if close_btn:
-		close_btn.position = Vector2(panel.size.x - 100, -24)
+		close_btn.position = Vector2(panel.size.x - 74.0, -BANNER_RISE - 40.0)
 
 
 func _ready() -> void:
@@ -82,11 +99,35 @@ func close() -> void:
 	UiKit.popup_out(self, dim, holder)
 
 
-## Açıklama yazısı (krem panel üstünde koyu mor).
+## Açıklama yazısı: turkuaz gövde üstünde krem, koyu kenarlı.
 static func text(t: String, size := 44) -> Label:
-	var l := UiKit.label(t, size, Color("4a2a7a"), 0)
+	var l := UiKit.label(t, size, UiKit.CREAM, 9)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_constant_override("line_spacing", -int(size * 0.3))
 	return l
+
+
+## Krem kutunun içindeki koyu yazı.
+static func box_text(t: String, size := 44) -> Label:
+	var l := UiKit.label(t, size, UiKit.BOX_TEXT, 0)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_constant_override("line_spacing", -int(size * 0.3))
+	return l
+
+
+## Krem iç kutu: içine dikey sıralı öğeler eklenir (dönen kutunun "Items" çocuğu).
+static func box(min_h := 0.0) -> PanelContainer:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", UiKit.box_style())
+	pc.custom_minimum_size = Vector2(0, min_h)
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var v := VBoxContainer.new()
+	v.name = "Items"
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 18)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.add_child(v)
+	return pc
 
 
 ## Butonu ortalamak için.
@@ -95,3 +136,14 @@ static func centered(c: Control) -> CenterContainer:
 	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cc.add_child(c)
 	return cc
+
+
+## Resim (kutu içinde simge vb.)
+static func picture(path: String, size: Vector2) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = load(path)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.custom_minimum_size = size
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r

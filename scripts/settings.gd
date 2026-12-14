@@ -2,30 +2,67 @@ extends Node
 ## Oyuncu ayarları: müzik, ses, titreşim, dil. Telefonda saklanır.
 
 const SAVE_PATH := "user://settings.json"
-const LANGUAGES := ["tr", "en"]
-## Dil seçme penceresinde her dil kendi adıyla görünür.
-const LANGUAGE_NAMES := {"tr": "Türkçe", "en": "English"}
+const LANGUAGES := ["en", "tr", "fr", "de", "pt", "es", "it", "nl", "pl", "id", "ru", "ja", "ko", "ar"]
+## Dil seçme penceresinde her dil kendi adıyla (kendi alfabesiyle) görünür.
+const LANGUAGE_NAMES := {
+	"en": "English", "tr": "Türkçe", "fr": "Français", "de": "Deutsch", "pt": "Português",
+	"es": "Español", "it": "Italiano", "nl": "Nederlands", "pl": "Polski", "id": "Bahasa Indonesia",
+	"ru": "Русский", "ja": "日本語", "ko": "한국어", "ar": "العربية",
+}
+## Telefonların bildirdiği farklı kodlar (eski Android Endonezceyi "in" der).
+const LANGUAGE_ALIASES := {"in": "id", "nb": "en", "iw": "en"}
+## Latin dışı alfabeler için yedek yazı tipleri (Baloo'da olmayan harfler bunlardan gelir).
+const FALLBACK_FONTS := [
+	"res://assets/fonts/fallback_cyrillic.ttf",
+	"res://assets/fonts/fallback_arabic.ttf",
+	"res://assets/fonts/fallback_ja.ttf",
+	"res://assets/fonts/fallback_ko.ttf",
+]
 
 var music := true
 var sound := true
 var vibration := true
 var notifications := true
+var _rtl := false
 ## Boşsa telefonun dili kullanılır.
 var language := ""
 
 
 func _ready() -> void:
 	load_settings()
+	_setup_fonts()
 	apply_language()
+	# Arapçada yazı sağdan sola yazılır ama ekran düzeni aynalanmaz (butonlar, çubuklar yerinde kalır).
+	get_tree().root.set_layout_direction(Window.LAYOUT_DIRECTION_LTR)
+	get_tree().node_added.connect(_on_node_added)
+
+
+func _on_node_added(n: Node) -> void:
+	# Düzen soldan sağa kalır; Arapça yazıların kendisi sağdan sola dizilsin.
+	if _rtl and (n is Label or n is Button):
+		n.text_direction = Control.TEXT_DIRECTION_AUTO
+
+
+## Ana yazı tipine yedekleri ekler: Rusça, Arapça, Japonca, Korece harfleri boş kutu çıkmasın.
+func _setup_fonts() -> void:
+	var main: Font = load("res://assets/fonts/Baloo2-ExtraBold.ttf")
+	var fb: Array[Font] = []
+	for p in FALLBACK_FONTS:
+		if ResourceLoader.exists(p):
+			fb.append(load(p))
+	if main and not fb.is_empty():
+		main.fallbacks = fb
 
 
 func apply_language() -> void:
 	var lang := language
 	if lang == "":
 		lang = OS.get_locale_language()
+	lang = LANGUAGE_ALIASES.get(lang, lang)
 	if not lang in LANGUAGES:
 		lang = "en"
 	TranslationServer.set_locale(lang)
+	_rtl = lang == "ar"
 
 
 func current_language() -> String:

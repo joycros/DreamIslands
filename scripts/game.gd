@@ -1,6 +1,6 @@
 extends Node2D
-## Dream Islands: Lantern Quest - bölüm oyunu.
-## Taşlar, güçlendiriciler (Roket, Bomba, Ateşböceği, Fener), birleşimler,
+## Dream Islands: Mystery Puzzles - bölüm oyunu.
+## Taşlar, güçlendiriciler (Roket, Bomba, Uçan Top, Kâşif Küresi), birleşimler,
 ## engeller (sandık, gölge, zincir), eğik düşme, öğretici ve otomatik test.
 
 const MAX_CELL := 132.0
@@ -158,6 +158,9 @@ var bubble_label: Label
 var end_overlay: Control
 
 
+var bg_img: TextureRect
+
+
 func _ready() -> void:
 	randomize()
 	for n in COLOR_KEYS:
@@ -167,7 +170,7 @@ func _ready() -> void:
 	tex_sp[Sp.BOMB] = load("res://assets/specials/bomba.png")
 	tex_sp[Sp.FIREFLY] = load("res://assets/specials/pervane_govde.png")
 	tex_prop = load("res://assets/specials/pervane.png")
-	tex_kutlama = load("res://assets/ui/kutlama.png")
+	tex_kutlama = load("res://assets/ui/kahraman_sevinc.png")
 	tex_sp[Sp.LANTERN] = load("res://assets/specials/kure.png")
 	tex_gold = load("res://assets/ui/altin.png")
 	tex_sp[Sp.GOLD] = tex_gold
@@ -207,15 +210,15 @@ func _ready() -> void:
 	var bg_layer := CanvasLayer.new()
 	bg_layer.layer = -1
 	add_child(bg_layer)
-	var bg_img := TextureRect.new()
-	bg_img.texture = load("res://assets/ui/arkaplan_oyun.jpg")
+	bg_img = TextureRect.new()
+	bg_img.texture = load(Regions.level_bg(Progress.current))
 	bg_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg_img.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg_layer.add_child(bg_img)
 	var shade := ColorRect.new()
-	shade.color = Color(0.05, 0.02, 0.16, 0.22)
+	shade.color = Color(0.02, 0.08, 0.12, 0.12)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg_layer.add_child(shade)
@@ -401,8 +404,13 @@ func _ready() -> void:
 				await _snap(fp.replace(".png", "_celebrate.png"))
 				await _wait(1.6)
 				_show_result()
-				await _wait(2.2)
+				await _wait(1.2)
+				await _snap(fp.replace(".png", "_result_a.png"))
+				await _wait(3.0)
 				await _snap(fp.replace(".png", "_result.png"))
+				if end_overlay:
+					end_overlay.queue_free()
+					end_overlay = null
 				for ch in hud_root.get_children():
 					if ch is UiPopup:
 						ch.queue_free()
@@ -741,7 +749,10 @@ func _notification(what: int) -> void:
 		if game_menu:
 			_close_game_menu()
 		elif game_over or end_overlay:
-			go_menu()
+			if Progress.is_completed(level_num):
+				_after_result()
+			else:
+				go_menu()
 		else:
 			_confirm_quit()
 
@@ -758,7 +769,7 @@ func _open_game_menu() -> void:
 	game_menu.mouse_filter = Control.MOUSE_FILTER_STOP
 	hud_root.add_child(game_menu)
 	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.01, 0.1, 0.72)
+	dim.color = Color(0.02, 0.07, 0.11, 0.7)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.gui_input.connect(func(e):
@@ -780,7 +791,7 @@ func _open_game_menu() -> void:
 	var n := items.size()
 	for i in n:
 		var it: Array = items[i]
-		var b := UiKit.image_button(_menu_icon(it[0]), size, it[1])
+		var b := _menu_button(it[0], size, it[1])
 		b.name = it[0]
 		var y := menu_btn.position.y - (n - 1 - i) * (size.y + gap)
 		b.position = Vector2(menu_btn.position.x, y)
@@ -794,12 +805,44 @@ func _open_game_menu() -> void:
 		tw.tween_property(b, "modulate:a", 1.0, 0.12).set_delay(delay)
 
 
-func _menu_icon(key: String) -> String:
+## Oyun içi menü düğmesi: turkuaz (kapalı ayarda gri) yuvarlak, üstünde krem simge; kapat = kırmızı X.
+func _menu_button(key: String, size: Vector2, on_tap: Callable) -> Control:
+	if key == "kapat":
+		return UiKit.image_button("res://assets/ui2/kapat.png", size, on_tap)
+	var c := Control.new()
+	c.custom_minimum_size = size
+	c.size = size
+	var bg := TextureRect.new()
+	bg.name = "Bg"
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(bg)
+	var ic := TextureRect.new()
+	ic.name = "Tex"
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.position = size * 0.24
+	ic.size = size * 0.52
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(ic)
+	_paint_menu_button(c, key)
+	UiKit.tactile_area(c, on_tap)
+	return c
+
+
+func _paint_menu_button(c: Control, key: String) -> void:
+	var on := true
 	match key:
-		"muzik": return "res://assets/ui/ayar_muzik_%s.png" % ("acik" if Settings.music else "kapali")
-		"ses": return "res://assets/ui/ayar_ses_%s.png" % ("acik" if Settings.sound else "kapali")
-		"titresim": return "res://assets/ui/ayar_titresim_%s.png" % ("acik" if Settings.vibration else "kapali")
-	return "res://assets/ui/ayar_%s.png" % key
+		"muzik": on = Settings.music
+		"ses": on = Settings.sound
+		"titresim": on = Settings.vibration
+	(c.get_node("Bg") as TextureRect).texture = load("res://assets/ui2/tus_%s.png" % ("acik" if on else "kapali"))
+	var icon := key
+	if key in ["muzik", "ses", "titresim"]:
+		icon = "%s_%s" % [key, "acik" if on else "kapali"]
+	(c.get_node("Tex") as TextureRect).texture = load("res://assets/ikon/ik_%s.png" % icon)
 
 
 func _toggle_setting(key: String) -> void:
@@ -808,7 +851,7 @@ func _toggle_setting(key: String) -> void:
 	var names := {"music": "muzik", "sound": "ses", "vibration": "titresim"}
 	var b: Control = game_menu.get_node_or_null(names[key])
 	if b:
-		(b.get_node("Tex") as TextureRect).texture = load(_menu_icon(names[key]))
+		_paint_menu_button(b, names[key])
 
 
 func _close_game_menu() -> void:
@@ -894,6 +937,8 @@ func start_level(n: int, with_tutorial := true, with_tip := true) -> void:
 	if not test_mode:
 		CrashLog.crumb("bölüm %d başlıyor" % n)
 	level_num = n
+	if bg_img:
+		bg_img.texture = load(Regions.level_bg(n))
 	level = load_level_data(n)
 	if level.has("error"):
 		game_over = true
@@ -1716,7 +1761,7 @@ func do_swap(a: Vector2i, b: Vector2i) -> void:
 		_hide_tutorial_overlay()
 		moves_left -= 1
 		update_hud()
-		# Özel taş yeni yerinde patlar. Fener, yer değiştirdiği taşın rengini toplar.
+		# Özel taş yeni yerinde patlar. Küre, yer değiştirdiği taşın rengini toplar.
 		var sp_cell := b if spa != Sp.NONE else a
 		var other := a if spa != Sp.NONE else b
 		var extra := {}
@@ -2643,7 +2688,7 @@ func _find_sp(sp: int) -> Vector2i:
 	return INVALID
 
 
-## Pervaneli Fener'in pervanesi: gövdenin tepesinde, önden görünüşte dönüyormuş gibi daralıp genişler.
+## Uçan Top'un pervanesi: gövdenin tepesinde, önden görünüşte dönüyormuş gibi daralıp genişler.
 func _add_prop(s: Sprite2D, period: float) -> Sprite2D:
 	var p := Sprite2D.new()
 	p.name = "Prop"
@@ -3498,7 +3543,7 @@ func check_end() -> void:
 			game_over = true
 
 
-## "Bölüm Tamamlandı!": kâşif ve Puf zıplar, havai fişekler.
+## "Bölüm Tamamlandı!": altın çerçeveli şerit zıplayarak iner, havai fişekler.
 func _celebrate() -> void:
 	CrashLog.crumb("kutlama")
 	var vs := get_viewport_rect().size
@@ -3507,42 +3552,44 @@ func _celebrate() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_layer.add_child(root)
 	var dim := ColorRect.new()
-	dim.color = Color(0.05, 0.0, 0.15, 0.55)
+	dim.color = Color(0.02, 0.08, 0.12, 0.45)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(dim)
-	var hero := TextureRect.new()
-	hero.texture = tex_kutlama
-	hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	hero.size = Vector2(700, 1046)
-	hero.position = Vector2(vs.x * 0.5 - 350, vs.y * 0.5 - 600)
-	hero.pivot_offset = hero.size * Vector2(0.5, 1.0)
-	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(hero)
-	var title := UiKit.label(tr("LEVEL_DONE"), 108, Color("fff1a8"), 20, Color("5a1e00"))
-	title.position = Vector2(0, vs.y * 0.5 + 470)
-	title.size = Vector2(vs.x, 150)
-	title.pivot_offset = Vector2(vs.x * 0.5, 75)
-	root.add_child(title)
+	var ban := _banner(tr("LEVEL_DONE"), vs.x - 100.0)
+	ban.position = Vector2(50, vs.y * 0.42 - ban.size.y * 0.5)
+	root.add_child(ban)
 	root.modulate.a = 0.0
-	hero.scale = Vector2(0.4, 0.4)
-	title.scale = Vector2(0.3, 0.3)
+	ban.scale = Vector2(0.3, 0.3)
 	var tw := root.create_tween().set_parallel()
 	tw.tween_property(root, "modulate:a", 1.0, 0.2)
-	tw.tween_property(hero, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(title, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.15)
-	var jump := hero.create_tween().set_loops(3)
-	jump.tween_property(hero, "position:y", hero.position.y - 50, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	jump.tween_property(hero, "position:y", hero.position.y, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(ban, "scale", Vector2.ONE, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	for i in 6:
-		_firework(root, Vector2(randf_range(120, vs.x - 120), randf_range(vs.y * 0.12, vs.y * 0.45)), 0.22 * i)
+		_firework(root, Vector2(randf_range(120, vs.x - 120), randf_range(vs.y * 0.12, vs.y * 0.6)), 0.2 * i)
 	Settings.vibrate(40)
-	await _wait(1.9)
+	await _wait(1.6)
 	var out := root.create_tween()
 	out.tween_property(root, "modulate:a", 0.0, 0.25)
 	out.tween_callback(root.queue_free)
 	await _wait(0.25)
+
+
+## Altın çerçeveli başlık şeridi (pencerelerdeki şeridin aynısı), yazı ortada ve sığdırılmış.
+func _banner(text: String, w: float) -> TextureRect:
+	var ban := TextureRect.new()
+	ban.texture = UiPopup.BANNER
+	ban.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ban.stretch_mode = TextureRect.STRETCH_SCALE
+	var h := w * UiPopup.BANNER.get_height() / UiPopup.BANNER.get_width()
+	ban.size = Vector2(w, h)
+	ban.pivot_offset = ban.size * 0.5
+	ban.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tl := UiKit.label(text, 96, UiKit.CREAM, 18)
+	tl.position = Vector2(w * 0.12, h * 0.42 - h * 0.26)
+	tl.size = Vector2(w * 0.76, h * 0.52)
+	UiKit.shrink_to_fit(tl, w * 0.74, 34)
+	ban.add_child(tl)
+	return ban
 
 
 ## Havai fişek: renkli parıltılar dairesel saçılır.
@@ -5333,77 +5380,225 @@ func _goal_summary(ticks: bool) -> HBoxContainer:
 	return row
 
 
-## Sonuç penceresi: yıldızlar sırayla dolar, puan, hedefler, kazanılan altın, "Devam Et" -> ana sayfa.
+## Sevinç ekranı (v0.8): dönen ışık hüzmeleri, "Harika!" şeridi, yıldızlar sırayla uçup oturur,
+## "Bir gizem daha çözüldü!", kâşif ve Puf alttan zıplar, konfeti, altın sayarak artar, "Devam".
 func _show_result() -> void:
-	CrashLog.crumb("sonuç penceresi")
+	CrashLog.crumb("sonuç ekranı")
 	var st := earned_stars()
 	var coins: int = gold_got if gold_level else Progress.WIN_COINS[st - 1] + moves_at_win * Progress.COINS_PER_MOVE
 	Progress.set_stars(level_num, st)
 	Progress.add_coins(coins)
-	var p := UiPopup.open(hud_root, tr("LEVEL_N") % level_num, 900, false)
-	var stars_row := HBoxContainer.new()
-	stars_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	stars_row.add_theme_constant_override("separation", 10)
-	stars_row.custom_minimum_size = Vector2(0, 230)
-	var star_tr := []
+	var vs := get_viewport_rect().size
+	var it := UiKit.top_inset(get_viewport())
+	var ib := UiKit.bottom_inset(get_viewport())
+	end_overlay = Control.new()
+	var root: Control = end_overlay
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	top_layer.add_child(root)
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.09, 0.13, 0.93)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(dim)
+	var star_y := it + 520.0
+	# Işık hüzmeleri + parıltı
+	var rays := Node2D.new()
+	rays.position = Vector2(vs.x * 0.5, star_y)
+	root.add_child(rays)
+	rays.draw.connect(func():
+		for i in 14:
+			var a0 := i * TAU / 14.0
+			var a1 := a0 + 0.13
+			var r := 1500.0
+			rays.draw_colored_polygon(PackedVector2Array([Vector2.ZERO, Vector2(cos(a0), sin(a0)) * r, Vector2(cos(a1), sin(a1)) * r]), Color(1, 0.9, 0.55, 0.16)))
+	var spin := rays.create_tween().set_loops()
+	spin.tween_property(rays, "rotation", TAU, 24.0).from(0.0)
+	var glow := Sprite2D.new()
+	glow.texture = load("res://assets/fx/glow.png")
+	glow.position = rays.position
+	glow.scale = Vector2(4.5, 4.5)
+	glow.modulate = Color(1, 0.85, 0.45, 0.55)
+	root.add_child(glow)
+	# Konfeti
+	var conf := CPUParticles2D.new()
+	conf.position = Vector2(vs.x * 0.5, -40)
+	conf.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	conf.emission_rect_extents = Vector2(vs.x * 0.55, 10)
+	conf.amount = 70
+	conf.lifetime = 4.5
+	conf.direction = Vector2(0, 1)
+	conf.spread = 25.0
+	conf.gravity = Vector2(0, 160)
+	conf.initial_velocity_min = 120.0
+	conf.initial_velocity_max = 260.0
+	conf.angular_velocity_min = -300.0
+	conf.angular_velocity_max = 300.0
+	conf.scale_amount_min = 12.0
+	conf.scale_amount_max = 20.0
+	conf.color = Color("ff6b6b")
+	conf.hue_variation_min = -1.0
+	conf.hue_variation_max = 1.0
+	conf.emitting = false
+	root.add_child(conf)
+	# Başlık şeridi
+	var ban := _banner(tr("WIN_%d" % clampi(st, 1, 3)), vs.x - 160.0)
+	ban.position = Vector2(80, it + 150.0)
+	root.add_child(ban)
+	var ban_y := ban.position.y
+	ban.position.y = -ban.size.y - 40
+	# Yıldızlar
+	var star_nodes := []
 	for i in 3:
-		var size := 230.0 if i == 1 else 180.0
-		var holder := Control.new()
-		holder.custom_minimum_size = Vector2(size, 230)
+		var size := 250.0 if i == 1 else 195.0
+		var cx := vs.x * 0.5 + (i - 1) * 265.0
+		var cy := star_y + (0.0 if i == 1 else 60.0)
 		var sock := TextureRect.new()
 		sock.texture = load("res://assets/ui/yildiz_yuva.png")
 		sock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		sock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		sock.size = Vector2(size, size)
-		sock.position = Vector2(0, 0 if i == 1 else 40)
-		holder.add_child(sock)
+		sock.position = Vector2(cx, cy) - sock.size * 0.5
+		sock.modulate.a = 0.0
+		root.add_child(sock)
 		var star := TextureRect.new()
 		star.texture = load("res://assets/ui/yildiz.png")
 		star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		star.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		star.size = Vector2(size, size) * 0.86
-		star.position = sock.position + Vector2(size, size) * 0.07 + Vector2(0, size * 0.03)
+		star.size = Vector2(size, size) * 0.9
+		star.position = Vector2(cx, cy) - star.size * 0.5
 		star.pivot_offset = star.size * 0.5
 		star.visible = false
-		holder.add_child(star)
-		stars_row.add_child(holder)
-		star_tr.append(star)
-	p.body.add_child(stars_row)
-	var score_l := UiKit.label(tr("SCORE") % 0, 54, Color("4a2a7a"), 0)
-	p.body.add_child(score_l)
-	if gold_level:
-		p.body.add_child(UiPopup.text(tr("GOLD_LEVEL_DONE") % gold_got, 44))
-	else:
-		p.body.add_child(UiPopup.centered(_goal_summary(true)))
-	var coin_row := HBoxContainer.new()
-	coin_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	var ic := TextureRect.new()
-	ic.texture = load("res://assets/ui/altin.png")
-	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ic.custom_minimum_size = Vector2(90, 90)
-	coin_row.add_child(ic)
-	var coin_l := UiKit.label("+%d" % coins, 64, Color("ffd23f"), 12, Color("6a3a00"))
-	coin_row.add_child(coin_l)
-	p.body.add_child(coin_row)
-	var cont := UiKit.button(tr("BTN_CONTINUE"), "green", Vector2(560, 150), 56)
-	cont.pressed.connect(func():
-		p.close()
-		_after_result())
-	p.body.add_child(UiPopup.centered(cont))
-	await _wait(0.45)
+		root.add_child(star)
+		star_nodes.append([sock, star, Vector2(cx, cy)])
+	var sub_text := tr("GOLD_LEVEL_DONE") % gold_got if gold_level else tr("WIN_TEXT")
+	var sub := UiKit.label(sub_text, 54, UiKit.CREAM, 12)
+	sub.position = Vector2(40, star_y + 200.0)
+	sub.size = Vector2(vs.x - 80, 80)
+	UiKit.shrink_to_fit(sub, vs.x - 100, 28)
+	sub.modulate.a = 0.0
+	root.add_child(sub)
+	# Kâşif ve Puf
+	var bottom_ui := vs.y - ib - 360.0
+	var hero_top := star_y + 300.0
+	var hh := clampf(bottom_ui - hero_top, 420.0, 820.0)
+	var hero := TextureRect.new()
+	hero.texture = tex_kutlama
+	hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hero.size = Vector2(hh * tex_kutlama.get_width() / tex_kutlama.get_height(), hh)
+	hero.position = Vector2(vs.x * 0.5 - hero.size.x * 0.5 - 20, bottom_ui - hh)
+	hero.pivot_offset = hero.size * Vector2(0.5, 1.0)
+	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hero_y := hero.position.y
+	hero.position.y = vs.y + 40
+	root.add_child(hero)
+	# Altın hapı
+	var pill := Control.new()
+	pill.size = Vector2(380, 120)
+	pill.position = Vector2(vs.x * 0.5 - 190, vs.y - ib - 350.0)
+	var pbg := NinePatchRect.new()
+	pbg.texture = load("res://assets/ui2/hap.png")
+	pbg.patch_margin_left = 70
+	pbg.patch_margin_right = 70
+	pbg.position = Vector2(50, 12)
+	pbg.size = Vector2(330, 96)
+	pill.add_child(pbg)
+	var cic := TextureRect.new()
+	cic.texture = load("res://assets/ui/altin.png")
+	cic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	cic.size = Vector2(120, 120)
+	pill.add_child(cic)
+	var coin_l := UiKit.label("+0", 58, UiKit.CREAM, 12, Color("4a2a00"))
+	coin_l.position = Vector2(120, 14)
+	coin_l.size = Vector2(250, 90)
+	pill.add_child(coin_l)
+	pill.modulate.a = 0.0
+	root.add_child(pill)
+	# Devam
+	var cont := UiKit.button(tr("BTN_CONTINUE"), "green", Vector2(600, 160), 66)
+	cont.position = Vector2(vs.x * 0.5 - 300, vs.y - ib - 210.0)
+	cont.size = Vector2(600, 160)
+	cont.pivot_offset = cont.size * 0.5
+	cont.modulate.a = 0.0
+	cont.disabled = true
+	cont.pressed.connect(func(): _after_result())
+	root.add_child(cont)
+
+	# --- sıra ile
+	var tw := root.create_tween()
+	tw.tween_property(ban, "position:y", ban_y, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_callback(func(): conf.emitting = true)
+	for sn in star_nodes:
+		tw.parallel().tween_property(sn[0], "modulate:a", 1.0, 0.3)
+	await _wait(0.6)
 	for i in st:
-		var s_: TextureRect = star_tr[i]
+		var sock: TextureRect = star_nodes[i][0]
+		var s_: TextureRect = star_nodes[i][1]
+		var at: Vector2 = star_nodes[i][2]
 		s_.visible = true
-		s_.scale = Vector2(2.2, 2.2)
+		s_.scale = Vector2(2.6, 2.6)
 		s_.modulate.a = 0.0
-		var tw := s_.create_tween().set_parallel()
-		tw.tween_property(s_, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_property(s_, "modulate:a", 1.0, 0.15)
-		Settings.vibrate(20)
-		await _wait(0.3)
-	var ct := score_l.create_tween()
-	ct.tween_method(func(v: int): score_l.text = tr("SCORE") % v, 0, score, 0.7)
+		var t2 := s_.create_tween().set_parallel()
+		t2.tween_property(s_, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t2.tween_property(s_, "modulate:a", 1.0, 0.14)
+		await _wait(0.26)
+		_star_burst(root, at)
+		_shake_node(root, 10.0)
+		Settings.vibrate(25)
+		await _wait(0.2)
+	var t3 := root.create_tween()
+	t3.tween_property(sub, "modulate:a", 1.0, 0.25)
+	t3.parallel().tween_property(hero, "position:y", hero_y, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t3.tween_property(pill, "modulate:a", 1.0, 0.2)
+	t3.tween_method(func(v: int): coin_l.text = "+%d" % v, 0, coins, 0.6)
+	t3.tween_callback(func():
+		cont.disabled = false
+		var pulse := cont.create_tween().set_loops()
+		pulse.tween_property(cont, "scale", Vector2(1.06, 1.06), 0.55).set_trans(Tween.TRANS_SINE)
+		pulse.tween_property(cont, "scale", Vector2.ONE, 0.55).set_trans(Tween.TRANS_SINE)
+		var bob := hero.create_tween().set_loops()
+		bob.tween_property(hero, "position:y", hero_y - 18, 0.8).set_trans(Tween.TRANS_SINE)
+		bob.tween_property(hero, "position:y", hero_y, 0.8).set_trans(Tween.TRANS_SINE))
+	t3.parallel().tween_property(cont, "modulate:a", 1.0, 0.25)
+
+
+## Yıldız yerine oturunca: parlak halka + ışıltı noktaları.
+func _star_burst(parent: Control, at: Vector2) -> void:
+	var ring := Sprite2D.new()
+	ring.texture = load("res://assets/fx/ring.png")
+	ring.position = at
+	ring.scale = Vector2(0.4, 0.4)
+	ring.modulate = Color(1, 0.92, 0.5, 0.95)
+	parent.add_child(ring)
+	var tw := ring.create_tween().set_parallel()
+	tw.tween_property(ring, "scale", Vector2(2.4, 2.4), 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ring, "modulate:a", 0.0, 0.45)
+	tw.chain().tween_callback(ring.queue_free)
+	var sp := CPUParticles2D.new()
+	sp.position = at
+	sp.one_shot = true
+	sp.explosiveness = 1.0
+	sp.amount = 22
+	sp.lifetime = 0.7
+	sp.spread = 180.0
+	sp.initial_velocity_min = 260.0
+	sp.initial_velocity_max = 520.0
+	sp.gravity = Vector2(0, 500)
+	sp.scale_amount_min = 6.0
+	sp.scale_amount_max = 12.0
+	sp.color = Color("fff0a0")
+	parent.add_child(sp)
+	sp.emitting = true
+	get_tree().create_timer(1.2).timeout.connect(sp.queue_free)
+
+
+func _shake_node(n: Control, amount: float) -> void:
+	var tw := n.create_tween()
+	for i in 4:
+		tw.tween_property(n, "position", Vector2(randf_range(-amount, amount), randf_range(-amount, amount)), 0.035)
+	tw.tween_property(n, "position", Vector2.ZERO, 0.05)
 
 
 ## Sonuçtan sonra ana sayfa. Güçlendiricinin açıldığı bölüm bitince ana sayfada "x3" hediyesi bekler.
@@ -5419,8 +5614,10 @@ func _after_result() -> void:
 func _offer_moves() -> void:
 	var price: int = Progress.PLUS_MOVES_PRICE[mini(extra_buys, 2)]
 	var p := UiPopup.open(hud_root, tr("OUT_OF_MOVES"), 900)
-	p.body.add_child(UiPopup.centered(_goal_summary(false)))
-	p.body.add_child(UiPopup.text(tr("PLUS_MOVES_TEXT"), 44))
+	var bx := UiPopup.box()
+	bx.get_node("Items").add_child(UiPopup.centered(_goal_summary(false)))
+	bx.get_node("Items").add_child(UiPopup.box_text(tr("PLUS_MOVES_TEXT"), 42))
+	p.body.add_child(bx)
 	p.body.add_child(UiPopup.centered(Shop.coin_balance()))
 	var bought := [false]
 	var btn := Shop.price_button("+5 " + tr("MOVES"), price, func():
@@ -5435,7 +5632,7 @@ func _offer_moves() -> void:
 			p.close()
 		else:
 			Shop.not_enough(hud_root))
-	btn.custom_minimum_size = Vector2(460, 160)
+	btn.custom_minimum_size = Vector2(560, 150)
 	p.body.add_child(UiPopup.centered(btn))
 	p.closed.connect(func():
 		if not bought[0]:
@@ -5453,9 +5650,11 @@ func _show_lose() -> void:
 	heart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	heart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	heart.custom_minimum_size = Vector2(220, 200)
-	p.body.add_child(UiPopup.centered(heart))
-	p.body.add_child(UiKit.label(tr("LIFE_LOST"), 50, Color("e0362c"), 0))
-	p.body.add_child(UiPopup.centered(_goal_summary(false)))
+	var bx := UiPopup.box()
+	bx.get_node("Items").add_child(UiPopup.centered(heart))
+	bx.get_node("Items").add_child(UiKit.label(tr("LIFE_LOST"), 50, Color("d0342a"), 0))
+	bx.get_node("Items").add_child(UiPopup.centered(_goal_summary(false)))
+	p.body.add_child(bx)
 	var retry := UiKit.button(tr("BTN_RETRY"), "green", Vector2(560, 150), 54)
 	var retrying := [false]
 	retry.pressed.connect(func():

@@ -1,0 +1,11 @@
+{
+	"name": "ISLAND_1",
+	"first": 1,
+	"last": 20,
+	"scenes": [
+		{"from": 1, "name": "SCENE_1_1", "menu": "res://assets/scenes/r1_s1_menu.jpg", "level": "res://assets/scenes/r1_s1_bolum.jpg", "thumb": "res://assets/scenes/r1_s1_kucuk.jpg"},
+		{"from": 5, "name": "SCENE_1_2", "menu": "res://assets/scenes/r1_s2_menu.jpg", "level": "res://assets/scenes/r1_s2_bolum.jpg", "thumb": "res://assets/scenes/r1_s2_kucuk.jpg"},
+		{"from": 10, "name": "SCENE_1_3", "menu": "res://assets/scenes/r1_s3_menu.jpg", "level": "res://assets/scenes/r1_s3_bolum.jpg", "thumb": "res://assets/scenes/r1_s3_kucuk.jpg"},
+		{"from": 15, "name": "SCENE_1_4", "menu": "res://assets/scenes/r1_s4_menu.jpg", "level": "res://assets/scenes/r1_s4_bolum.jpg", "thumb": "res://assets/scenes/r1_s4_kucuk.jpg"}
+	]
+}

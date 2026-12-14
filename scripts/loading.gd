@@ -1,15 +1,20 @@
 extends Control
-## Yükleme ekranı: kâşif resmi, oyun logosu, dolan altın çubuk. En az MIN_TIME saniye görünür.
+## Yükleme ekranı: güneşli ada resmi, oyun logosu, açılan yeşil çubuk + yüzde, ipucu. En az MIN_TIME saniye görünür.
 
 const MIN_TIME := 2.0
 const TARGETS := ["res://scenes/menu.tscn", "res://scenes/game.tscn"]
 
 var elapsed := 0.0
 var done := false
-var fill: NinePatchRect
+var reveal: Control
 var fill_max := 0.0
-var fill_min := 0.0
 var pct_label: Label
+## İpuçları: [anahtar, oyuncunun en az ulaşmış olması gereken bölüm]
+const TIPS := [
+	["TIPL_1", 1], ["TIPL_2", 1], ["TIPL_3", 1], ["TIPL_4", 1], ["TIPL_5", 3], ["TIPL_6", 5],
+	["TIPL_7", 1], ["TIPL_8", 4], ["TIPL_9", 13], ["TIPL_10", 2], ["TIPL_11", 2], ["TIPL_12", 8],
+	["TIPL_13", 2], ["TIPL_14", 5], ["TIPL_15", 1],
+]
 
 
 func _ready() -> void:
@@ -29,12 +34,12 @@ func _ready() -> void:
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	logo.offset_left = 70
-	logo.offset_right = -70
-	logo.offset_top = it + 40
-	logo.offset_bottom = it + 40 + 470
+	logo.offset_left = 90
+	logo.offset_right = -90
+	logo.offset_top = it + 10
+	logo.offset_bottom = it + 10 + 440
 	add_child(logo)
-	logo.pivot_offset = Vector2((get_viewport_rect().size.x - 140) * 0.5, 235)
+	logo.pivot_offset = Vector2((get_viewport_rect().size.x - 180) * 0.5, 220)
 	logo.scale = Vector2(0.6, 0.6)
 	logo.modulate.a = 0.0
 	var tw := create_tween().set_parallel()
@@ -44,15 +49,16 @@ func _ready() -> void:
 	bob.tween_property(logo, "position:y", logo.position.y + 10, 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).set_delay(0.5)
 	bob.tween_property(logo, "position:y", logo.position.y, 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
-	# Yükleme çubuğu
-	var bar_w := 820.0
+	# Yükleme çubuğu: altın çerçeve; yeşil şerit tam boy durur, soldan sağa açılır (sünmez).
+	var bar_w := 840.0
 	var frame_tex: Texture2D = load("res://assets/ui/cubuk_cerceve.png")
-	var bar_h := bar_w * frame_tex.get_height() / frame_tex.get_width()
+	var k := bar_w / frame_tex.get_width()
+	var bar_h := frame_tex.get_height() * k
 	var bar := Control.new()
 	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	bar.offset_left = -bar_w * 0.5
 	bar.offset_right = bar_w * 0.5
-	bar.offset_bottom = -(150 + ib)
+	bar.offset_bottom = -(190 + ib)
 	bar.offset_top = bar.offset_bottom - bar_h
 	add_child(bar)
 	var frame := TextureRect.new()
@@ -60,34 +66,51 @@ func _ready() -> void:
 	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bar.add_child(frame)
+	# Oluk iç sınırı (çerçeve resminde x 60-2006, orta y 137)
+	var gx0 := 60.0 * k
+	var gw := (2006.0 - 60.0) * k
 	var fill_tex: Texture2D = load("res://assets/ui/cubuk_dolgu.png")
-	fill = NinePatchRect.new()
-	fill.texture = fill_tex
-	var pad_x := bar_w * 0.035
-	var pad_y := bar_h * 0.2
-	var fh := bar_h - pad_y * 2
-	var cap := int(fill_tex.get_height() * 0.5)
-	fill.patch_margin_left = cap
-	fill.patch_margin_right = cap
-	fill.axis_stretch_horizontal = NinePatchRect.AXIS_STRETCH_MODE_STRETCH
-	fill.position = Vector2(pad_x, pad_y)
-	fill_min = fh
-	fill_max = bar_w - pad_x * 2
-	fill.size = Vector2(fill_min, fh)
-	bar.add_child(fill)
+	var fh := fill_tex.get_height() * gw / fill_tex.get_width() * 0.985
+	reveal = Control.new()
+	reveal.clip_contents = true
+	reveal.position = Vector2(gx0, 137.0 * k - fh * 0.5)
+	reveal.size = Vector2(0, fh)
+	bar.add_child(reveal)
+	fill_max = gw
+	var fill_img := TextureRect.new()
+	fill_img.texture = fill_tex
+	fill_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fill_img.stretch_mode = TextureRect.STRETCH_SCALE
+	fill_img.size = Vector2(gw, fh)
+	reveal.add_child(fill_img)
+	# Ortada yüzde
+	pct_label = Label.new()
+	pct_label.text = "0%"
+	pct_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pct_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pct_label.add_theme_font_size_override("font_size", 46)
+	pct_label.add_theme_color_override("font_color", Color.WHITE)
+	pct_label.add_theme_color_override("font_outline_color", Color("285a14"))
+	pct_label.add_theme_constant_override("outline_size", 12)
+	pct_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pct_label.offset_top = -4
+	bar.add_child(pct_label)
 
-	var lbl := Label.new()
-	lbl.text = tr("LOADING")
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.add_theme_font_size_override("font_size", 46)
-	lbl.add_theme_color_override("font_outline_color", Color("1d1046"))
-	lbl.add_theme_constant_override("outline_size", 12)
-	lbl.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	lbl.offset_left = -400
-	lbl.offset_right = 400
-	lbl.offset_bottom = bar.offset_top - 10
-	lbl.offset_top = lbl.offset_bottom - 70
-	add_child(lbl)
+	# Altında ipucu (oyuncunun gördüğü şeylerle ilgili olanlardan rastgele)
+	var tip := Label.new()
+	tip.text = tr(_pick_tip())
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tip.add_theme_font_size_override("font_size", 40)
+	tip.add_theme_color_override("font_color", Color.WHITE)
+	tip.add_theme_color_override("font_outline_color", Color("3c2814"))
+	tip.add_theme_constant_override("outline_size", 10)
+	tip.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	tip.offset_left = -480
+	tip.offset_right = 480
+	tip.offset_top = bar.offset_bottom + 16
+	tip.offset_bottom = tip.offset_top + 130
+	add_child(tip)
 
 	for t in TARGETS:
 		ResourceLoader.load_threaded_request(t)
@@ -117,10 +140,20 @@ func _process(delta: float) -> void:
 	real /= TARGETS.size()
 	var p := minf(real, elapsed / MIN_TIME)
 	p = clampf(p, 0.0, 1.0)
-	fill.size.x = lerpf(fill_min, fill_max, ease(p, 0.8))
+	reveal.size.x = fill_max * ease(p, 0.8)
+	pct_label.text = "%d%%" % int(round(p * 100.0))
 	if p >= 1.0:
 		done = true
 		for t in TARGETS:
 			ResourceLoader.load_threaded_get(t)
 		await get_tree().create_timer(0.15).timeout
 		UiKit.go_scene(self, "res://scenes/menu.tscn")
+
+
+func _pick_tip() -> String:
+	var reached := Progress.next_level()
+	var ok := []
+	for t in TIPS:
+		if reached >= int(t[1]):
+			ok.append(t[0])
+	return ok[randi() % ok.size()] if not ok.is_empty() else "TIPL_1"

@@ -2,14 +2,14 @@
 
 importer="csv_translation"
 type="Translation"
-uid="uid://boe6wafcramwx"
+uid="uid://catd0u2qr1gqa"
 
 [deps]
 
-files=["res://locale/levels.tr.translation", "res://locale/levels.en.translation"]
+files=["res://locale/levels.tr.translation", "res://locale/levels.en.translation", "res://locale/levels.fr.translation", "res://locale/levels.de.translation", "res://locale/levels.pt.translation", "res://locale/levels.es.translation", "res://locale/levels.it.translation", "res://locale/levels.nl.translation", "res://locale/levels.pl.translation", "res://locale/levels.id.translation", "res://locale/levels.ru.translation", "res://locale/levels.ja.translation", "res://locale/levels.ko.translation", "res://locale/levels.ar.translation"]
 
 source_file="res://locale/levels.csv"
-dest_files=["res://locale/levels.tr.translation", "res://locale/levels.en.translation"]
+dest_files=["res://locale/levels.tr.translation", "res://locale/levels.en.translation", "res://locale/levels.fr.translation", "res://locale/levels.de.translation", "res://locale/levels.pt.translation", "res://locale/levels.es.translation", "res://locale/levels.it.translation", "res://locale/levels.nl.translation", "res://locale/levels.pl.translation", "res://locale/levels.id.translation", "res://locale/levels.ru.translation", "res://locale/levels.ja.translation", "res://locale/levels.ko.translation", "res://locale/levels.ar.translation"]
 
 [params]
 

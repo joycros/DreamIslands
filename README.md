@@ -1,41 +1,44 @@
-# Dream Islands: Lantern Quest
+# Dream Islands: Mystery Puzzles
 
-Rüya Adaları: Fener Yolculuğu — Joycros'un ada keşfi temalı match-3 bulmaca oyunu.
+Rüya Adaları: Gizemli Bulmacalar — Joycros'un ada keşfi temalı match-3 bulmaca oyunu.
 
 - Motor: Godot 4.5 (GL Compatibility)
 - Paket adı: `com.joycros.dreamislands`
 - Yayıncı: Joycros · joycros.com
 
-## Durum
+## Durum (v0.8.0)
 
-**v0.2.0**
+- 9x9 tahta, 5 taş; özel taşlar: Roket, Bomba, Uçan Top, Kâşif Küresi ve birleşimleri
+- Engeller: sandık, rüya sisi, rüya kavanozu, altın; oyun içi güçlendiriciler: Çekiç, Zıpkın, Çapa, Sihirli Zar
+- Tek tasarım ailesi: turkuaz pencere, altın başlık şeridi, yeşil/kırmızı/turkuaz butonlar (`scripts/ui_kit.gd`, `scripts/ui_popup.gd`)
+- Ana menü: bölgenin açılan sahnesi, alt menü (Mağaza, Koleksiyonlar, Ana Menü, Sıralama, Takım), Kâşif Günlüğü
+- 14 dil (`locale/strings.csv`, `locale/levels.csv`); telefonun dili otomatik seçilir, yoksa İngilizce
 
-- 8x8 tahta, 5 taş; kaydırma ya da iki taşa dokunma ile yer değiştirme
-- Güçlendiriciler: Roket (4'lü), Bomba (L/T), Ateşböceği (2x2 kare), Fener (5'li) ve birleşimleri
-- Engeller: sandık (1-3 kat), gölge (1-2 kat), zincir
-- Eğik düşme, zincirleme, ipucu, karıştırma, Fener Şöleni
-- Ana ekran, bölüm seçme, telefonda ilerleme kaydı
-- El işaretli öğretici
-- Bölümler: her bölüm `levels/level_NN.json` içinde kendi dosyası (biçim ve harfler: `scripts/levels.gd` başındaki açıklama). Denetim: `godot --headless --path . --script tools/check_levels.gd`
+## Bölümler
 
-## Sıradaki aşamalar
+Her bölüm `levels/level_NN.json` içinde kendi dosyası (biçim ve harfler: `scripts/levels.gd` başındaki açıklama).
+Denetim: `godot --headless --path . --script tools/check_levels.gd`
 
-1. Gerçek grafikler (ChatGPT/Gemini)
-2. Ses, müzik, titreşim, animasyon cilası
-3. Ada haritası
-4. Altın, can, yardımcılar
-5. Yeni adalar ve engeller
-6. Harita etkinlikleri
-7. Firebase, bulut kaydı, reklam
-8. Play Store
+## Bölgeler ve sahneler
+
+Her bölge `regions/region_NN.json`: bölge adı, ilk/son bölüm ve sahneler (`from` bölümünde açılır;
+`menu` = ana menü resmi, karakterli; `level` = bölüm arka planı, karaktersiz ve bulanık; `thumb` = günlük resmi).
+Sahne sayısı bölgeye göre değişebilir. Resimler `assets/scenes/`.
+
+## Çeviriler ve yazı tipleri
+
+Yazılar `locale/strings.csv` (sütunlar: tr, en, fr, de, pt, es, it, nl, pl, id, ru, ja, ko, ar).
+Rusça, Arapça, Japonca, Korece harfleri yedek yazı tiplerinden gelir (`assets/fonts/fallback_*.ttf`), oyunda
+geçen harflere göre kırpılmıştır. Çeviri değişince: `python3 tools/fonts_subset.py <kaynak_font_klasörü>`.
 
 ## Test
 
 ```
-godot --headless --path . -- --autotest          # 20 bölümü bir kez oynar, tahta bütünlüğünü kontrol eder
-godot --headless --path . -- --balance=4         # her bölümü 4 kez oynar, kazanma oranı ve kalan hamle
+godot --path . -- --autotest              # 20 bölümü oynar, tahta bütünlüğünü kontrol eder
+godot --path . -- --chaos=L               # karmaşa testi
+godot --path . -- --menu-shot=out.png     # menü ekranlarının görüntüleri
+godot --path . -- --flow-shot=out.png     # bölüm akışı ekranlarının görüntüleri
 ```
 
-Otomatik test tahtada rastgele geçerli hamleler yapar ve tahta bütünlüğünü kontrol eder.
-
-Yazı tipi: Baloo 2 (SIL Open Font License, `assets/fonts/Baloo2-OFL.txt`).
+Yazı tipleri: Baloo 2, Baloo Bhaijaan 2, Nunito, M PLUS Rounded 1c, Jua (SIL Open Font License,
+`assets/fonts/Baloo2-OFL.txt`, `assets/fonts/OFL-fallbacks.txt`).

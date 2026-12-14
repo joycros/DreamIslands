@@ -36,15 +36,7 @@ static func open(parent: Node, n: int, on_play: Callable) -> UiPopup:
 	var data := level_data(n)
 
 	# Hedefler
-	var goal_panel := PanelContainer.new()
-	var gsb := StyleBoxFlat.new()
-	gsb.bg_color = Color("ead8b8")
-	gsb.set_corner_radius_all(36)
-	gsb.content_margin_top = 18
-	gsb.content_margin_bottom = 18
-	gsb.content_margin_left = 20
-	gsb.content_margin_right = 20
-	goal_panel.add_theme_stylebox_override("panel", gsb)
+	var goal_panel := UiPopup.box()
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 46)
@@ -56,11 +48,12 @@ static func open(parent: Node, n: int, on_play: Callable) -> UiPopup:
 
 	# Güçlendiriciler
 	var unlocked := n >= Progress.BOOSTER_UNLOCK
-	p.body.add_child(UiKit.label(tr_("BOOSTERS_PICK"), 44, Color("9a4a1e"), 0))
+	var pick_l := UiKit.label(tr_("BOOSTERS_PICK"), 44, UiKit.CREAM, 9)
+	p.body.add_child(pick_l)
 	var chosen := {}
 	var brow := HBoxContainer.new()
 	brow.alignment = BoxContainer.ALIGNMENT_CENTER
-	brow.add_theme_constant_override("separation", 40)
+	brow.add_theme_constant_override("separation", 34)
 	for k in Progress.BOOSTER_KEYS:
 		brow.add_child(_booster_slot(k, unlocked, chosen, func():
 			Shop.buy_booster(parent, k, false, func():
@@ -134,16 +127,11 @@ static func _booster_slot(k: String, unlocked: bool, chosen: Dictionary, on_buy:
 	var size := 190.0
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(size, size)
-	var disc := Panel.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("6a3fcf")
-	sb.border_color = Color("f3c35b")
-	sb.set_border_width_all(7)
-	sb.set_corner_radius_all(int(size / 2))
-	sb.shadow_color = Color(0, 0, 0, 0.25)
-	sb.shadow_size = 6
-	sb.shadow_offset = Vector2(0, 5)
-	disc.add_theme_stylebox_override("panel", sb)
+	# Turkuaz kare yuva (alt menüdeki seçili sekme karesiyle aynı aile)
+	var disc := TextureRect.new()
+	disc.texture = UiKit.SQUARE
+	disc.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	disc.stretch_mode = TextureRect.STRETCH_SCALE
 	disc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.add_child(disc)
@@ -152,10 +140,10 @@ static func _booster_slot(k: String, unlocked: bool, chosen: Dictionary, on_buy:
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.set_anchors_preset(Control.PRESET_FULL_RECT)
-	icon.offset_left = 26
-	icon.offset_top = 26
-	icon.offset_right = -26
-	icon.offset_bottom = -26
+	icon.offset_left = 32
+	icon.offset_top = 30
+	icon.offset_right = -32
+	icon.offset_bottom = -34
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.add_child(icon)
 	var have: int = Progress.boosters.get(k, 0)
@@ -186,7 +174,7 @@ static func _booster_slot(k: String, unlocked: bool, chosen: Dictionary, on_buy:
 	c.add_child(tick)
 	if not unlocked:
 		icon.modulate = Color(0.45, 0.45, 0.55)
-		sb.bg_color = Color("4a3a7a")
+		disc.modulate = Color(0.6, 0.62, 0.66)
 		badge.visible = false
 		var lock := TextureRect.new()
 		lock.texture = load("res://assets/ui/kilit_yuva.png")
@@ -199,7 +187,7 @@ static func _booster_slot(k: String, unlocked: bool, chosen: Dictionary, on_buy:
 		lock.offset_bottom = -38
 		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		c.add_child(lock)
-		var ll := UiKit.label(tr_("SLOT_LEVEL") % Progress.BOOSTER_UNLOCK, 40, Color("7a3a08"), 0)
+		var ll := UiKit.label(tr_("SLOT_LEVEL") % Progress.BOOSTER_UNLOCK, 40, UiKit.CREAM, 9)
 		ll.set_anchors_preset(Control.PRESET_FULL_RECT)
 		ll.offset_top = size * 0.42
 		ll.offset_bottom = -size * 0.2
@@ -216,16 +204,18 @@ static func _booster_slot(k: String, unlocked: bool, chosen: Dictionary, on_buy:
 		chosen[k] = on
 		tick.visible = on
 		badge.visible = not on
-		sb.border_color = Color("7dff5a") if on else Color("f3c35b"))
+		disc.modulate = Color(0.62, 1.0, 0.5) if on else Color.WHITE)
 	return c
 
 
 ## Can kalmadığında: kırık kalp, kalan süre.
 static func no_lives(parent: Node) -> UiPopup:
 	var p := UiPopup.open(parent, tr_("NO_LIVES_TITLE"))
-	p.body.add_child(_heart(260.0))
-	var l := UiPopup.text("", 44)
-	p.body.add_child(l)
+	var bx := UiPopup.box()
+	bx.get_node("Items").add_child(UiPopup.centered(_heart(220.0)))
+	var l := UiPopup.box_text("", 44)
+	bx.get_node("Items").add_child(l)
+	p.body.add_child(bx)
 	var upd := func():
 		l.text = tr_("NEXT_LIFE") % UiKit.clock(Progress.seconds_to_next_life())
 	upd.call()
@@ -237,7 +227,7 @@ static func no_lives(parent: Node) -> UiPopup:
 	p.body.add_child(UiPopup.centered(Shop.coin_balance()))
 	var refill := Shop.price_button(tr_("REFILL_LIVES"), Progress.REFILL_LIVES_PRICE, func():
 		Shop.refill_lives(parent, func(): p.close()))
-	refill.custom_minimum_size = Vector2(480, 160)
+	refill.custom_minimum_size = Vector2(600, 150)
 	p.body.add_child(UiPopup.centered(refill))
 	return p
 
@@ -252,25 +242,30 @@ static func _heart(size: float) -> Control:
 	return t
 
 
-## Bölümden çıkma onayı. on_quit, "Vazgeç"e basılınca çağrılır; X pencereyi kapatır.
+## Bölümden çıkma onayı. on_quit, kırmızı "Çık"a basılınca çağrılır; vazgeçmek için X.
 static func quit_confirm(parent: Node, on_quit: Callable) -> UiPopup:
-	var p := UiPopup.open(parent, tr_("QUIT_TITLE"))
-	var box := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("ead8b8")
-	sb.set_corner_radius_all(36)
-	sb.content_margin_top = 24
-	sb.content_margin_bottom = 30
-	box.add_theme_stylebox_override("panel", sb)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	box.add_child(v)
-	v.add_child(UiPopup.centered(_heart(240.0)))
-	v.add_child(UiKit.label(tr_("QUIT_TEXT"), 48, Color("a43a2a"), 0))
-	p.body.add_child(box)
-	var give := UiKit.button(tr_("BTN_GIVE_UP"), "red", Vector2(560, 150), 64)
+	var p := UiPopup.open(parent, tr_("QUIT_TITLE"), 820)
+	var bx := UiPopup.box()
+	var v: VBoxContainer = bx.get_node("Items")
+	v.add_child(UiPopup.centered(_heart(200.0)))
+	v.add_child(UiPopup.box_text(tr_("QUIT_TEXT"), 46))
+	p.body.add_child(bx)
+	var give := UiKit.button(tr_("BTN_QUIT"), "red", Vector2(560, 150), 64)
 	give.pressed.connect(func():
 		p.close()
 		on_quit.call())
 	p.body.add_child(UiPopup.centered(give))
+	return p
+
+
+## Oyundan çıkma onayı (ana menüde geri tuşu).
+static func exit_game_confirm(parent: Node) -> UiPopup:
+	var p := UiPopup.open(parent, tr_("EXIT_TITLE"), 820)
+	var bx := UiPopup.box()
+	bx.get_node("Items").add_child(UiPopup.box_text(tr_("EXIT_TEXT"), 46))
+	bx.custom_minimum_size = Vector2(0, 200)
+	p.body.add_child(bx)
+	var q := UiKit.button(tr_("BTN_QUIT"), "red", Vector2(560, 150), 64)
+	q.pressed.connect(func(): p.get_tree().quit())
+	p.body.add_child(UiPopup.centered(q))
 	return p

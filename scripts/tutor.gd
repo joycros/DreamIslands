@@ -46,7 +46,7 @@ static func spotlight(parent: Control, rect: Rect2, text: String, on_skip: Calla
 	else:
 		b.position.y = rect.end.y + 150.0
 	# Atla
-	var skip := UiKit.button(tr_safe("BTN_SKIP") + "  ›", "purple", Vector2(250, 104), 40)
+	var skip := UiKit.button(tr_safe("BTN_SKIP") + "  ›", "teal", Vector2(270, 104), 40)
 	skip.position = Vector2(vs.x - 290, UiKit.top_inset(parent.get_viewport()) + 30)
 	skip.pressed.connect(func(): on_skip.call())
 	root.add_child(skip)
@@ -117,7 +117,7 @@ static func bubble(text: String, width: float) -> Control:
 static func portrait(size: float) -> Control:
 	var clip := Panel.new()
 	var csb := StyleBoxFlat.new()
-	csb.bg_color = Color("5b3cc4")
+	csb.bg_color = Color("137a96")
 	csb.border_color = Color("f3c35b")
 	csb.set_border_width_all(7)
 	csb.set_corner_radius_all(int(size / 2))

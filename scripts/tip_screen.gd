@@ -1,6 +1,6 @@
 class_name TipScreen
 extends Control
-## Bölüm yükleme ekranı: mor gece zemini, dönen ışık halkaları, ipucu kartı ve "Yükleniyor...".
+## Bölüm yükleme ekranı: sade tek renk turkuaz zemin, ipucu kartı ve "Yükleniyor...".
 ## Kartlar bölüme göre sırayla değişir. Özel taş kartlarında karakter yok; bilgi kartlarında Puf ortada.
 
 signal finished
@@ -36,7 +36,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var vs := get_viewport_rect().size
 	var bg := ColorRect.new()
-	bg.color = Color("2a0f6e")
+	bg.color = Color("0f6f8a")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	rings = Node2D.new()
@@ -153,21 +153,21 @@ func _process(delta: float) -> void:
 	rings.queue_redraw()
 
 
+## Sade zemin: halka çizilmez (tek renk turkuaz).
 func _draw_rings() -> void:
-	for i in 9:
-		var r := 1200.0 - i * 130.0 + fmod(t * 40.0, 130.0)
-		var a := 0.05 + i * 0.012
-		rings.draw_circle(Vector2.ZERO, r, Color(0.6, 0.4, 1.0, a))
+	pass
 
 
 func _title(parent: Control, text: String, y: float, col := Color("ffd23f"), size := 80, w := 0.0) -> Label:
 	var vs := get_viewport_rect().size
-	var l := UiKit.label(text, size, col, int(size * 0.16), Color("2a0c5a"))
+	var l := UiKit.label(text, size, col, int(size * 0.16), Color("0b3140"))
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if w > 0 else TextServer.AUTOWRAP_OFF
 	var ww := w if w > 0 else vs.x
 	l.position = Vector2((vs.x - ww) * 0.5, y)
 	l.size = Vector2(ww, size * (2.8 if w > 0 else 1.3))
 	l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	if w <= 0:
+		UiKit.shrink_to_fit(l, vs.x - 90, 30)
 	parent.add_child(l)
 	return l
 

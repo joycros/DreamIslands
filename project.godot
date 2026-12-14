@@ -1,13 +1,13 @@
 ; Engine configuration file.
-; Dream Islands: Lantern Quest - Joycros
+; Dream Islands: Mystery Puzzles - Joycros
 
 config_version=5
 
 [application]
 
 config/name="Dream Islands"
-config/description="Dream Islands: Lantern Quest"
-config/version="0.7.7"
+config/description="Dream Islands: Mystery Puzzles"
+config/version="0.8.0"
 config/quit_on_go_back=false
 run/main_scene="res://scenes/splash.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
@@ -41,7 +41,9 @@ theme/custom_font="res://assets/fonts/Baloo2-ExtraBold.ttf"
 
 [internationalization]
 
-locale/translations=PackedStringArray("res://locale/strings.tr.translation", "res://locale/strings.en.translation", "res://locale/levels.tr.translation", "res://locale/levels.en.translation")
+rendering/root_node_layout_direction=1
+
+locale/translations=PackedStringArray("res://locale/strings.tr.translation", "res://locale/strings.en.translation", "res://locale/strings.fr.translation", "res://locale/strings.de.translation", "res://locale/strings.pt.translation", "res://locale/strings.es.translation", "res://locale/strings.it.translation", "res://locale/strings.nl.translation", "res://locale/strings.pl.translation", "res://locale/strings.id.translation", "res://locale/strings.ru.translation", "res://locale/strings.ja.translation", "res://locale/strings.ko.translation", "res://locale/strings.ar.translation", "res://locale/levels.tr.translation", "res://locale/levels.en.translation", "res://locale/levels.fr.translation", "res://locale/levels.de.translation", "res://locale/levels.pt.translation", "res://locale/levels.es.translation", "res://locale/levels.it.translation", "res://locale/levels.nl.translation", "res://locale/levels.pl.translation", "res://locale/levels.id.translation", "res://locale/levels.ru.translation", "res://locale/levels.ja.translation", "res://locale/levels.ko.translation", "res://locale/levels.ar.translation")
 locale/fallback="en"
 
 [input_devices]
@@ -53,7 +55,7 @@ pointing/emulate_touch_from_mouse=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
-environment/defaults/default_clear_color=Color(0.07, 0.05, 0.2, 1)
+environment/defaults/default_clear_color=Color(0.05, 0.25, 0.32, 1)
 
 [debug]
 
