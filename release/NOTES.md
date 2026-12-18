@@ -1,13 +1,8 @@
-- Yeni alt menü: altın kenarlı yüzen kapsül, seçili sekme baloncuk; Bölüm düğmesi üstünde "Güneş Adası X/20" şeridi
-- Yeni üst bar: profil kartı (avatar, ad, yıldız), altın ve can yan yana, sayı kısaltma (1.1K)
-- Profil penceresi (ad değiştirme 1-10 karakter) ve 9 avatar arasından seçim
-- Yıldız sayacı: bölümlerde kazanılan en iyi yıldızlar birikir
-- Sis yerine çimen (açık / koyu) ve kar katı; dama desenli mavi tahta
-- Kavanoz yerine Antik Vazo
-- Düz başlık şeritleri; "Bölüm Tamamlandı" ekranın üst kısmında
-- Sevinç ekranı: sarsıntı yok, kenarlarda boşluk yok, yumuşak ışıklar
-- Dil listesi ve Kâşif Günlüğü kaydırma düzeltildi; sahneler tam ekran açılır
-- Kilitli güçlendirici yuvaları yenilendi
-- Uygulama simgesi açılışta görünür
-- İlk kurulumda oyun doğrudan 1. bölümle başlar
-- Bölüm açılışında taşlar ortadan dalga hâlinde gelir
+- Oyuna sesler geldi: taş patlama, vazo/kasa kırılma, çimen, kar, roket, bomba, güçlendiriciler, kazanma/kaybetme ve menü sesleri
+- Müzik: lobi müziği ve 4 oyun müziği (bölümlere göre değişir), kesintisiz döngü
+- Ayarlar ve oyun içi menüde Ses ve Müzik seviye çubukları (başlangıçta kısık: %50 / %40), simgeye dokununca sessiz
+- Yeni açılış: mor zemin üzerinde yuvarlak köşeli uygulama simgesi, pırıltıyla Joycros logosuna geçiş, yükleme ekranına siyah boşluksuz geçiş
+- Açılır pencere başlıkları tam ortada; düğme yazıları dikeyde ortalandı
+- Profil kartı her sekmede görünür, yıldız satırı kartın içinde
+- Boş yıldız yuvası temiz kesildi
+- Yazı ortalama kontrolü (Türkçe, Almanca, Rusça, Japonca, Arapça) ve düzeltmeleri
