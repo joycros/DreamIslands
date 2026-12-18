@@ -149,7 +149,12 @@ func _process(delta: float) -> void:
 		await get_tree().create_timer(0.15).timeout
 		# İlk kurulum (hiç bölüm bitmemiş): ana menü yerine doğrudan 1. bölüm (giriş penceresi yok).
 		# Bölüm bitince ya da çıkınca ana menüye dönülür.
-		if Progress.is_first_run():
+		# Yarıda kalan bölüm varsa doğrudan oraya dön (kalınan yerden devam)
+		var rl := preload("res://scripts/game.gd").resume_level()
+		if rl > 0 and not Progress.is_completed(rl) and not test_flag():
+			Progress.current = rl
+			UiKit.go_scene(self, "res://scenes/game.tscn")
+		elif Progress.is_first_run():
 			Progress.current = 1
 			UiKit.go_scene(self, "res://scenes/game.tscn")
 		else:
@@ -163,3 +168,8 @@ func _pick_tip() -> String:
 		if reached >= int(t[1]):
 			ok.append(t[0])
 	return ok[randi() % ok.size()] if not ok.is_empty() else "TIPL_1"
+
+
+## Test / ekran görüntüsü çalıştırmalarında devam kaydına bakılmaz.
+func test_flag() -> bool:
+	return not OS.get_cmdline_user_args().is_empty()

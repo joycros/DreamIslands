@@ -52,6 +52,8 @@ var flyers: Array = []
 var goal_fly_live := 0
 var debris_live := 0
 const ROCKET_STEP := 0.05
+## Puan kazanımı çarpanı (19 Ara: %25 artırıldı)
+const SCORE_MULT := 1.25
 const ROCKET_IGNITE := 0.14
 const DEBRIS_NAMES := ["tahta_kose1", "tahta_kose2", "tahta_kose3", "tahta_uzun", "tahta_orta", "tahta_kisa", "kiymik1", "kiymik2", "cam1", "cam2", "cam3", "cam4", "cam5", "cam6", "toz", "parilti", "roket_koni1", "roket_koni2", "roket_halka1", "roket_halka2", "alev1", "alev2", "bomba_kabuk1", "bomba_kabuk2", "bomba_kabuk3", "bomba_kabuk4", "bomba_yildiz", "bomba_fitil", "ucan_pervane", "ucan_kabuk1", "ucan_kabuk2", "ucan_kabuk3", "ucan_bant", "kure_kirmizi", "kure_mavi", "kure_yesil", "kure_sari", "kure_mor", "kure_turuncu", "kure_bant1", "kure_bant2", "vazo_k1", "vazo_k2", "vazo_k3", "vazo_k4", "cimen1", "cimen2", "cimen3", "cimen4", "kar1", "kar2", "kar3", "kar4"]
 var tex_touch: Texture2D
@@ -644,14 +646,17 @@ func _ready() -> void:
 				start_level(5, false, false)
 				while not rt_on:
 					await _wait(0.1)
-				for spc in [[Vector2i(4, 4), Sp.LANTERN], [Vector2i(5, 4), Sp.ROCKET_H]]:
+				var pair := [[Vector2i(4, 4), Sp.LANTERN], [Vector2i(5, 4), Sp.ROCKET_H]]
+				if OS.get_environment("COMBO") == "bomb_rocket":
+					pair = [[Vector2i(4, 4), Sp.BOMB], [Vector2i(5, 4), Sp.ROCKET_H]]
+				for spc in pair:
 					var cc: Vector2i = spc[0]
 					special[cc.x][cc.y] = spc[1]
 					color[cc.x][cc.y] = -1
 					_style_piece(piece_node[cc.x][cc.y], -1, spc[1])
 				await _wait(0.5)
 				player_swap(Vector2i(4, 4), Vector2i(5, 4))
-				await _wait(1.0)
+				await _wait(float(OS.get_environment("COMBO_WAIT")) if OS.get_environment("COMBO_WAIT") != "" else 1.0)
 				for i in 14:
 					await _wait(0.04)
 					await _snap(cp.replace(".png", "_%02d.png" % i))
@@ -750,10 +755,38 @@ func _ready() -> void:
 				get_viewport().get_texture().get_image().save_png(parts[1])
 				get_tree().quit()
 				return
+		if OS.get_environment("RESUME_TEST") != "":
+			for ob in ["box", "jar", "grass", "chain", "gold"]:
+				Progress.mark_seen("ob_" + ob)
+			if OS.get_environment("RESUME_TEST") == "1":
+				Progress.current = 6
 		start_level(Progress.current)
+		# Geliştirici denemesi: RESUME_TEST=1 → iki hamle yap, kaydet, çık; =2 → açılışta durumu yaz, resim al, çık
+		var rtst := OS.get_environment("RESUME_TEST")
+		if rtst != "":
+			var w := 0
+			while (not rt_on or busy) and w < 100:
+				w += 1
+				await _wait(0.2)
+			print("DEVAM_TEST hazır rt=%s busy=%s tut=%d" % [rt_on, busy, tut_index])
+			await _wait(1.0)
+			if rtst == "1":
+				for i in 2:
+					var mv := quick_move()
+					print("DEVAM_TEST hamle ", mv)
+					if mv.has("b"):
+						player_swap(mv["a"], mv["b"])
+					await _wait(3.0)
+				_save_resume(true)
+			print("DEVAM_TEST bölüm=%d hamle=%d puan=%d hedef=%s" % [level_num, moves_left, score, str(goals)])
+			await _snap("/tmp/resume_%s.png" % rtst)
+			get_tree().quit()
 
 
 func _notification(what: int) -> void:
+	# Uygulama arka plana atılınca / kapanınca son durgun durumu hemen yaz
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_save_resume(true)
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if game_menu:
 			_close_game_menu()
@@ -899,6 +932,7 @@ func _snap(path: String) -> void:
 
 
 func go_menu() -> void:
+	clear_resume()
 	UiKit.go_scene(self, "res://scenes/menu.tscn")
 
 
@@ -1064,6 +1098,12 @@ func start_level(n: int, with_tutorial := true, with_tip := true) -> void:
 				tops.append(y)
 		spawner_y.append(tops)
 
+	resume_data = {} if test_mode else _load_resume(n)
+	if not resume_data.is_empty():
+		_apply_resume(resume_data)
+		with_tutorial = false
+		Progress.start_boosters = []
+	_resume_sig = ""
 	_fill_random()
 	_place_start_boosters()
 	_build_board_nodes()
@@ -1098,13 +1138,22 @@ func start_level(n: int, with_tutorial := true, with_tip := true) -> void:
 	await _intro_drop()
 	if not test_mode:
 		_goal_sparkle()
-		var ob: String = level.get("intro_obstacle", "")
+		var ob: String = level.get("intro_obstacle", "") if resume_data.is_empty() else ""
 		if ob != "" and not Progress.was_seen("ob_" + ob):
 			Progress.mark_seen("ob_" + ob)
 			await ObstacleIntro.show_for(top_layer, ob).closed
 	busy = false
 	_prewarm_fx()
 	rt_start()
+	if not resume_data.is_empty():
+		resume_data = {}
+		if not test_mode:
+			show_toast(tr("RESUME_TOAST"), 1.4)
+		if moves_left <= 0:
+			check_end()
+			return
+		_maybe_gb_tutorial()
+		return
 	if not tut_steps.is_empty() and not test_mode:
 		next_tutorial_step()
 	elif not test_mode and level.has("intro"):
@@ -1265,7 +1314,9 @@ func _intro_drop() -> void:
 			var tw := n.create_tween()
 			tw.tween_interval(d)
 			tw.tween_property(n, "scale", full * 1.1, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			tw.parallel().tween_property(n, "rotation", 0.0, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			# Dikey roket yatık kalmasın: kendi açısına döner
+			var rot_to := -PI / 2 if special[x][y] == Sp.ROCKET_V else 0.0
+			tw.parallel().tween_property(n, "rotation", rot_to, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			tw.tween_property(n, "scale", full, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 			if not fast_mode:
 				var at := n.position
@@ -1834,6 +1885,10 @@ func do_swap(a: Vector2i, b: Vector2i) -> void:
 	await _after_turn()
 
 
+func _pts(n: int) -> int:
+	return int(round(n * SCORE_MULT))
+
+
 func _animate_swap(a: Vector2i, b: Vector2i) -> void:
 	if not fast_mode:
 		Sfx.play("degistir")
@@ -2038,7 +2093,7 @@ func clear_piece(c: Vector2i, combo := 1, merge_to := INVALID) -> void:
 	var n: Sprite2D = piece_node[c.x][c.y]
 	if col >= 0:
 		goal_hit(COLOR_KEYS[col], global_cell_pos(c), tex_tiles[col])
-		score += 10 * combo
+		score += _pts(10 * combo)
 		if not fast_mode:
 			var at := cell_pos(c)
 			var tex := tex_tiles[col]
@@ -2148,7 +2203,7 @@ func collect_gold(c: Vector2i) -> void:
 	piece_node[c.x][c.y] = null
 	decrease_shadow(c)
 	gold_got += 1
-	score += 50
+	score += _pts(50)
 	goal_hit("gold", global_cell_pos(c), tex_gold)
 	if n:
 		var tw := n.create_tween()
@@ -2168,7 +2223,7 @@ func break_jar(c: Vector2i) -> void:
 	color[c.x][c.y] = -1
 	piece_node[c.x][c.y] = null
 	decrease_shadow(c)
-	score += 30
+	score += _pts(30)
 	goal_hit("jar", global_cell_pos(c), tex_jar)
 	if not fast_mode:
 		_fx_shatter(cell_pos(c))
@@ -2269,8 +2324,13 @@ func _activate(a: Dictionary) -> void:
 			await _wait(0.15)
 			return
 		"rocket_bomb":
-			_fx_rocket(c, true, 2.4)
-			_fx_rocket(c, false, 2.4)
+			# 3 satırda yan yana 3 yatay, 3 sütunda yan yana 3 dikey havai fişek
+			Sfx.play("roket_bomba")
+			for o in [-1, 0, 1]:
+				if c.y + o >= 0 and c.y + o < ROWS:
+					_fx_rocket(c + Vector2i(0, o), true, 1.0, true)
+				if c.x + o >= 0 and c.x + o < COLS:
+					_fx_rocket(c + Vector2i(o, 0), false, 1.0, true)
 			_shake(10.0)
 			for o in [-1, 1]:
 				_hit_line_wave(c + Vector2i(0, o), true, true)
@@ -2958,8 +3018,6 @@ func _lantern_convert(c: Vector2i, into: int) -> void:
 
 ## İki güçlendirici birbirine kaydırılınca.
 func _combo(a: Vector2i, b: Vector2i) -> void:
-	if not fast_mode:
-		Sfx.play("kombo_patlama")
 	var spa: int = special[a.x][a.y]
 	var spb: int = special[b.x][b.y]
 	var na: Sprite2D = piece_node[a.x][a.y]
@@ -2974,6 +3032,10 @@ func _combo(a: Vector2i, b: Vector2i) -> void:
 		await _tw_wait(tw, 3.0)
 	if not fast_mode:
 		_flash(cell_pos(b), Color(1, 1, 0.9), 2.5)
+		# Bomba+havai fişek ve bomba+bomba kendi büyük sesini çalar
+		var kk := [sp_kind_name(spa), sp_kind_name(spb)]
+		if not (kk.has("bomb") and (kk.has("rocket") or kk[0] == kk[1])):
+			Sfx.play_hit("kombo_patlama", 0.0)
 	# İkisini de tahtadan al.
 	for c in [a, b]:
 		var n: Sprite2D = piece_node[c.x][c.y]
@@ -3017,6 +3079,76 @@ const RT_VMAX := 16.0     # en yüksek düşme hızı (kare/sn)
 const RT_V0 := 2.5        # düşmeye başlarken hız
 
 var rt_on := false
+
+# ---------------------------------------------------------------- yarıda kalan bölüme devam
+## Uygulama kapanıp açılınca bölüme kalınan yerden devam etmek için tahta durumu buraya yazılır.
+const RESUME_PATH := "user://devam.json"
+var resume_data := {}
+var _resume_t := 0.0
+var _resume_sig := ""
+
+
+static func resume_level() -> int:
+	if not FileAccess.file_exists(RESUME_PATH):
+		return 0
+	var d = JSON.parse_string(FileAccess.get_file_as_string(RESUME_PATH))
+	if typeof(d) != TYPE_DICTIONARY or not d.has("level"):
+		return 0
+	return int(d["level"])
+
+
+static func clear_resume() -> void:
+	if FileAccess.file_exists(RESUME_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(RESUME_PATH))
+
+
+func _load_resume(n: int) -> Dictionary:
+	if resume_level() != n:
+		return {}
+	var d = JSON.parse_string(FileAccess.get_file_as_string(RESUME_PATH))
+	if typeof(d) != TYPE_DICTIONARY or int(d.get("cols", 0)) != COLS or int(d.get("rows", 0)) != ROWS:
+		return {}
+	return d
+
+
+## Tahta durgunken (hiçbir şey düşmüyor/patlamıyor) durumu kaydeder.
+func _save_resume(force := false) -> void:
+	if test_mode or game_over or busy or not rt_on or level_num <= 0:
+		return
+	if not rt_quiet():
+		return
+	var sig := "%d|%d|%s" % [moves_left, score, str(goals)]
+	if sig == _resume_sig and not force:
+		return
+	_resume_sig = sig
+	var d := {
+		"level": level_num, "cols": COLS, "rows": ROWS,
+		"moves": moves_left, "score": score, "goals": goals, "gold_got": gold_got, "extra_buys": extra_buys,
+		"color": color, "special": special, "box": box, "chain": chain, "shadow": shadow, "obst": obst,
+	}
+	var f := FileAccess.open(RESUME_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(d))
+
+
+func _apply_resume(d: Dictionary) -> void:
+	moves_left = int(d["moves"])
+	score = int(d["score"])
+	gold_got = int(d.get("gold_got", 0))
+	extra_buys = int(d.get("extra_buys", 0))
+	for k in (d["goals"] as Dictionary).keys():
+		if goals.has(k):
+			goals[k] = int(d["goals"][k])
+	for x in COLS:
+		for y in ROWS:
+			color[x][y] = int(d["color"][x][y])
+			special[x][y] = int(d["special"][x][y])
+			box[x][y] = int(d["box"][x][y])
+			chain[x][y] = bool(d["chain"][x][y])
+			shadow[x][y] = int(d["shadow"][x][y])
+			obst[x][y] = str(d["obst"][x][y])
+			# Kaydedildiğinde boş olan (taş gelemeyen) kareler boş kalsın
+			start_empty[x][y] = valid[x][y] and color[x][y] < 0 and special[x][y] == Sp.NONE and box[x][y] == 0
 var rt_time := 0.0
 var rt_lock := []          # kare -> bu zamana kadar kilitli (patlıyor, yer değiştiriyor)
 var rt_moving := {}        # düğüm -> {"c": hedef kare, "v": hız}
@@ -3555,7 +3687,7 @@ func goal_hit(key: String, from_global: Vector2, tex: Texture2D) -> void:
 	else:
 		goals[key] -= 1
 		if not key in COLOR_KEYS:
-			score += 30
+			score += _pts(30)
 	if fast_mode or not goal_icons.has(key):
 		update_hud()
 		return
@@ -3600,6 +3732,7 @@ func check_end() -> void:
 		return
 	if _all_goals_done():
 		game_over = true
+		clear_resume()
 		moves_at_win = moves_left
 		if not test_mode:
 			await _celebrate()
@@ -3610,6 +3743,7 @@ func check_end() -> void:
 			show_end(true)
 	elif moves_left <= 0 and gold_level:
 		game_over = true
+		clear_resume()
 		moves_at_win = 0
 		Progress.complete(level_num)
 		if not test_mode:
@@ -3734,7 +3868,7 @@ func _bonus_round() -> void:
 	var conv := 0
 	while moves_left > 0:
 		moves_left -= 1
-		score += 100
+		score += _pts(100)
 		update_hud()
 		if conv >= BONUS_MAX * 2:
 			continue
@@ -3880,6 +4014,10 @@ func _bonus_coins(at: Vector2) -> void:
 # ================================================================ ipucu
 
 func _process(delta: float) -> void:
+	_resume_t += delta
+	if _resume_t > 0.5:
+		_resume_t = 0.0
+		_save_resume()
 	_update_flyers(delta)
 	_update_fxq(delta)
 	if rt_on and (not game_over or bonus_rt):
@@ -4209,7 +4347,7 @@ func _shake(power: float) -> void:
 func _fx_hammer(c: Vector2i) -> void:
 	if fast_mode:
 		return
-	Sfx.play("cekic")
+	Sfx.play_hit("cekic", 0.29)
 	var t: Texture2D = load(GB_TEX["cekic"])
 	var h := Sprite2D.new()
 	h.texture = t
@@ -4443,10 +4581,11 @@ func _update_fxq(delta: float) -> void:
 
 ## Roket: önce yerinde titreyip parlar (ateşleme), sonra iki koniye ayrılır; koniler zıt yönlere uçar,
 ## arkalarında satır boyunca kalan kalın parlak iz bırakır. Hız, karelerin kırılma hızıyla aynı.
-func _fx_rocket(c: Vector2i, horiz: bool, big := 1.0) -> void:
+func _fx_rocket(c: Vector2i, horiz: bool, big := 1.0, silent := false) -> void:
 	if fast_mode:
 		return
-	Sfx.play("roket")
+	if not silent:
+		Sfx.play_hit("roket", ROCKET_IGNITE)
 	var tex: Texture2D = tex_sp[Sp.ROCKET_H]
 	var w := float(tex.get_width())
 	var h := float(tex.get_height())
@@ -4565,7 +4704,7 @@ func _fx_rocket(c: Vector2i, horiz: bool, big := 1.0) -> void:
 func _fx_bomb(c: Vector2i, radius_cells: float) -> void:
 	if fast_mode:
 		return
-	Sfx.play("bomba", 1.0 if radius_cells < 2.5 else 0.88)
+	Sfx.play("bomba" if radius_cells < 3.0 else "dev_bomba")
 	var at := cell_pos(c)
 	_flash(at, Color(1, 0.95, 0.75), radius_cells * 2.6)
 	_debris(at, ["bomba_kabuk1", "bomba_kabuk2", "bomba_kabuk3", "bomba_kabuk4", "bomba_yildiz", "bomba_fitil"], 6, 0.5, Vector2(2.6, 4.6), 0.9, 0.0, true)
@@ -4788,6 +4927,10 @@ func show_toast(text: String, hold := 0.6) -> void:
 	if _toast_tw and _toast_tw.is_valid():
 		_toast_tw.kill()
 	toast_label.text = text
+	# Uzun yazılar (her dilde) ekrana sığsın diye küçülür
+	toast_label.add_theme_font_size_override("font_size", 104)
+	UiKit.shrink_to_fit(toast_label, get_viewport_rect().size.x - 120.0, 40)
+	toast_label.reset_size()
 	# Övgü yazısı her zaman tahtanın tam ortasında
 	var bc := (global_cell_pos(Vector2i(0, 0)) + global_cell_pos(Vector2i(COLS - 1, ROWS - 1))) * 0.5
 	toast_label.global_position = bc - toast_label.size * 0.5
@@ -5843,6 +5986,7 @@ func _offer_moves() -> void:
 
 ## Kaybetme penceresi: kırık kalp, -1 can, Tekrar Dene -> giriş penceresi, X -> ana sayfa.
 func _show_lose() -> void:
+	clear_resume()
 	CrashLog.crumb("kaybetme penceresi")
 	Sfx.duck()
 	Sfx.play("kaybetme")

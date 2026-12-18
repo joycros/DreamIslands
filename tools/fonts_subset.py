@@ -45,3 +45,7 @@ for name, axes, out in jobs:
     s.subset(f)
     f.save(os.path.join(ROOT, "assets/fonts", out))
     print(out, len(keep), "harf")
+
+# Satır yüksekliklerini dengele (yazılar alanında tam ortalı dursun)
+import subprocess, sys
+subprocess.run([sys.executable, os.path.join(ROOT, "tools/font_metrics.py")], check=True)
