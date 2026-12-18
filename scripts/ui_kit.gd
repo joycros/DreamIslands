@@ -344,6 +344,7 @@ static func banner(text: String, w: float, h := 170.0, font := 64) -> Control:
 		l.add_theme_font_size_override("font_size", font)
 		shrink_to_fit(l, c.size.x - 2.0 * side - 20.0, 26)
 	c.resized.connect(lay)
+	c.set_meta("lay", lay)
 	lay.call()
 	return c
 

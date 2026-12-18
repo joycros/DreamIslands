@@ -71,6 +71,8 @@ func _fit() -> void:
 	banner.custom_minimum_size = Vector2(bw, BANNER_H)
 	banner.size = Vector2(bw, BANNER_H)
 	banner.position = Vector2(20.0, -BANNER_RISE)
+	# Şerit içi (doku ve yazı) yeni genişliğe göre kesin olarak yeniden yerleşsin
+	banner.get_meta("lay").call()
 	if close_btn:
 		close_btn.position = Vector2(panel.size.x - 84.0, -BANNER_RISE - 34.0)
 
