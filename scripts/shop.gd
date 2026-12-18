@@ -41,8 +41,8 @@ static func price_button(text: String, price: int, on_buy: Callable) -> Button:
 	h.set_anchors_preset(Control.PRESET_FULL_RECT)
 	h.offset_left = 30
 	h.offset_right = -30
-	h.offset_top = 4
-	h.offset_bottom = -18
+	h.offset_top = 12
+	h.offset_bottom = -16
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_theme_constant_override("separation", 14)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -138,6 +138,7 @@ static func refill_lives(parent: Node, on_done: Callable) -> void:
 	var price := Progress.REFILL_LIVES_PRICE
 	if Progress.spend(price):
 		Progress.refill_lives()
+		Sfx.play("can_doldu")
 		on_done.call()
 	else:
 		not_enough(parent)

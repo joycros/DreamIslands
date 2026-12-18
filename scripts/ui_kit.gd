@@ -48,8 +48,9 @@ static func button_style(kind: String, square := false, tint := Color.WHITE) -> 
 			sb.set_texture_margin(side, 40)
 		sb.content_margin_left = 16
 		sb.content_margin_right = 16
-		sb.content_margin_top = 8
-		sb.content_margin_bottom = 16
+		# Kare düğmenin boyalı yüzü resmin 28-134. satırında (merkez -4 px): yazı yüzün ortasında.
+		sb.content_margin_top = 12
+		sb.content_margin_bottom = 12
 		if kind == "green":
 			tint = Color(0.62, 1.0, 0.45) * tint
 		elif kind == "red":
@@ -62,9 +63,10 @@ static func button_style(kind: String, square := false, tint := Color.WHITE) -> 
 		sb.texture_margin_bottom = 48
 		sb.content_margin_left = 40
 		sb.content_margin_right = 40
-		# Butonun boyalı iç alanı resmin %46'sında ortalanır: yazı biraz yukarıda durur.
-		sb.content_margin_top = 4
-		sb.content_margin_bottom = 18
+		# Butonun boyalı yüzü resmin 30-118. satırında (alt kalın kenar): yüzün merkezi ~2.5 px yukarıda.
+		# Ölçülen yazı mürekkep merkezi bu ayarla yüzün merkezine oturur.
+		sb.content_margin_top = 12
+		sb.content_margin_bottom = 16
 	sb.modulate_color = tint
 	return sb
 
@@ -125,10 +127,11 @@ static func box_style() -> StyleBoxTexture:
 	sb.texture = BOX
 	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
 		sb.set_texture_margin(side, 60)
-	sb.content_margin_left = 40
-	sb.content_margin_right = 40
-	sb.content_margin_top = 34
-	sb.content_margin_bottom = 34
+	# Krem alan dokunun ~22 px içinden başlar: yazı krem kenarından her yönde eşit ve rahat boşlukta.
+	sb.content_margin_left = 58
+	sb.content_margin_right = 58
+	sb.content_margin_top = 40
+	sb.content_margin_bottom = 40
 	return sb
 
 
@@ -230,6 +233,7 @@ static func tactile_area(c: Control, on_tap: Callable) -> void:
 
 static func press_down(c: Control) -> void:
 	Settings.vibrate(15)
+	Sfx.tap()
 	var tw := c.create_tween().set_parallel()
 	tw.tween_property(c, "scale", Vector2(0.92, 0.9), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(c, "modulate", Color(0.86, 0.86, 0.9), 0.07)
@@ -283,6 +287,27 @@ static func go_scene(from: Node, path: String) -> void:
 	tw.tween_callback(layer.queue_free)
 
 
+## Sahne geçişi, karartmasız: o anki görüntü üstte kalır ve yeni sahnenin üzerinden yavaşça erir.
+static func crossfade_scene(from: Node, path: String, t := 0.45) -> void:
+	var tree := from.get_tree()
+	var img := from.get_viewport().get_texture().get_image()
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	tree.root.add_child(layer)
+	var snap := TextureRect.new()
+	snap.texture = ImageTexture.create_from_image(img)
+	snap.set_anchors_preset(Control.PRESET_FULL_RECT)
+	snap.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	snap.stretch_mode = TextureRect.STRETCH_SCALE
+	snap.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(snap)
+	tree.change_scene_to_file(path)
+	var tw := snap.create_tween()
+	tw.tween_interval(0.05)
+	tw.tween_property(snap, "modulate:a", 0.0, t).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(layer.queue_free)
+
+
 # ---------------------------------------------------------------- ortak parçalar
 
 const FLAT_BANNER := preload("res://assets/ui2/baslik_duz.png")
@@ -291,7 +316,6 @@ const FLAT_BANNER := preload("res://assets/ui2/baslik_duz.png")
 ## sığmazsa küçülür. Dönen Control'ün "Title" çocuğu yazıdır.
 static func banner(text: String, w: float, h := 170.0, font := 64) -> Control:
 	var c := Control.new()
-	c.custom_minimum_size = Vector2(w, h)
 	c.size = Vector2(w, h)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var np := NinePatchRect.new()
@@ -322,6 +346,127 @@ static func banner(text: String, w: float, h := 170.0, font := 64) -> Control:
 	c.resized.connect(lay)
 	lay.call()
 	return c
+
+
+## Ses seviyesi satırı: solda yuvarlak simge düğmesi (dokununca sessiz / açık), yanında kaydırma çubuğu.
+## kind: "sfx" (ses efektleri) ya da "music". Seviye anında uygulanır ve kaydedilir.
+static func volume_row(kind: String, width := 620.0, icon_size := 116.0, show_icon := true) -> HBoxContainer:
+	var music := kind == "music"
+	var icon_key := "muzik" if music else "ses"
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 22)
+	var area := Control.new()
+	area.custom_minimum_size = Vector2(icon_size, icon_size)
+	var bg := TextureRect.new()
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	area.add_child(bg)
+	var ic := TextureRect.new()
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.position = Vector2(icon_size, icon_size) * 0.23
+	ic.size = Vector2(icon_size, icon_size) * 0.54
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	area.add_child(ic)
+	if show_icon:
+		row.add_child(area)
+	var sl := HSlider.new()
+	sl.min_value = 0
+	sl.max_value = 100
+	sl.step = 1
+	sl.custom_minimum_size = Vector2(width - (icon_size + 22 if show_icon else 0.0), icon_size * 0.6)
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	style_slider(sl)
+	row.add_child(sl)
+	var on_get := func() -> bool: return Settings.music if music else Settings.sound
+	var vol_get := func() -> float: return Settings.music_volume if music else Settings.sfx_volume
+	var paint := func():
+		var on: bool = on_get.call() and vol_get.call() > 0.001
+		bg.texture = load("res://assets/ui2/tus_%s.png" % ("acik" if on else "kapali"))
+		ic.texture = load("res://assets/ikon/ik_%s_%s.png" % [icon_key, "acik" if on else "kapali"])
+		sl.modulate = Color(1, 1, 1, 1.0 if on_get.call() else 0.55)
+	sl.value = round(vol_get.call() * 100.0)
+	paint.call()
+	row.set_meta("paint", paint)
+	row.add_to_group("volume_rows")
+	sl.value_changed.connect(func(v: float):
+		if music:
+			Settings.music_volume = v / 100.0
+			if v > 0:
+				Settings.music = true
+		else:
+			Settings.sfx_volume = v / 100.0
+			if v > 0:
+				Settings.sound = true
+		Sfx.apply_volumes()
+		if not music:
+			Sfx.play("tik")
+		paint.call())
+	sl.drag_ended.connect(func(_c): Settings.save_settings())
+	tactile_area(area, func():
+		if music:
+			Settings.music = not Settings.music
+		else:
+			Settings.sound = not Settings.sound
+		Settings.save_settings()
+		paint.call())
+	return row
+
+
+static func style_slider(sl: HSlider) -> void:
+	var groove := StyleBoxFlat.new()
+	groove.bg_color = Color("fff6e1")
+	groove.border_color = Color("46230f")
+	groove.set_border_width_all(4)
+	groove.set_corner_radius_all(18)
+	groove.content_margin_top = 14
+	groove.content_margin_bottom = 14
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color("ffb21e")
+	fill.border_color = Color("c96a00")
+	fill.set_border_width_all(4)
+	fill.set_corner_radius_all(18)
+	fill.content_margin_top = 14
+	fill.content_margin_bottom = 14
+	sl.add_theme_stylebox_override("slider", groove)
+	sl.add_theme_stylebox_override("grabber_area", fill)
+	sl.add_theme_stylebox_override("grabber_area_highlight", fill)
+	var g := _grabber_tex()
+	sl.add_theme_icon_override("grabber", g)
+	sl.add_theme_icon_override("grabber_highlight", g)
+	sl.add_theme_icon_override("grabber_disabled", g)
+
+
+static var _grab: Texture2D
+
+
+## Yuvarlak altın tutamak (kalın koyu kenar, üstte parlaklık).
+static func _grabber_tex() -> Texture2D:
+	if _grab:
+		return _grab
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := Vector2(n, n) * 0.5
+	for y in n:
+		for x in n:
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(c)
+			var r := n * 0.5 - 1.0
+			if d > r + 0.5:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+				continue
+			var a := clampf(r + 0.5 - d, 0.0, 1.0)
+			var col := Color("46230f")
+			if d < r - 4.5:
+				var t := float(y) / n
+				col = Color("ffd84a").lerp(Color("f39a12"), t)
+				if d < r - 12 and y < n * 0.42:
+					col = col.lerp(Color(1, 1, 0.92), 0.45)
+			img.set_pixel(x, y, Color(col, a))
+	_grab = ImageTexture.create_from_image(img)
+	return _grab
 
 
 ## Kilitli güçlendirici yuvası: soluk gri yuva, içinde güçlendiricinin gri silüeti, sağ altta altın kilit.

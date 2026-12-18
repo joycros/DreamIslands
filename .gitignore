@@ -5,3 +5,6 @@ build/
 *.apk
 *.aab
 export_credentials.cfg
+
+# Gradle şablonu (büyük, yerelde kurulur)
+android/

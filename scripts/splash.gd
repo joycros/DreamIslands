@@ -20,11 +20,10 @@ func _ready() -> void:
 
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
-	# Android açılışındaki simge zemininden (mavi) Joycros moruna yumuşak geçiş
-	bg.color = Color(0.133333, 0.666667, 0.941176)
+	# Android açılış ekranıyla aynı mor zemin: arada renk değişimi ya da boşluk yok
+	bg.color = BG
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
-	bg.create_tween().tween_property(bg, "color", BG, 0.3)
 
 	stage = Node2D.new()
 	add_child(stage)
@@ -81,7 +80,44 @@ func _ready() -> void:
 	sparkles.color_ramp = fade
 	stage.add_child(sparkles)
 
+	# Açılış simgesi: Android'in gösterdiği simgeyle aynı yer ve boyutta durur, sonra pırıltıyla küçülüp kaybolur
+	var icon := Sprite2D.new()
+	icon.texture = load("res://assets/brand/simge_yuvarlak.png")
+	var isz := vs.x * 150.0 / 411.0
+	icon.scale = Vector2.ONE * isz / (icon.texture.get_width() * 600.0 / 800.0)
+	icon.position = Vector2(vs.x * 0.5, vs.y * 0.5)
+	add_child(icon)
+	var poof := CPUParticles2D.new()
+	poof.position = icon.position
+	poof.emitting = false
+	poof.one_shot = true
+	poof.amount = 26
+	poof.explosiveness = 1.0
+	poof.lifetime = 0.6
+	poof.spread = 180.0
+	poof.initial_velocity_min = 220.0
+	poof.initial_velocity_max = 480.0
+	poof.gravity = Vector2.ZERO
+	poof.damping_min = 300.0
+	poof.damping_max = 450.0
+	poof.scale_amount_min = 6.0
+	poof.scale_amount_max = 12.0
+	var pf := Gradient.new()
+	pf.set_color(0, Color(1, 0.95, 0.7, 1))
+	pf.set_color(1, Color(1, 1, 1, 0))
+	poof.color_ramp = pf
+	add_child(poof)
+	var base := icon.scale
+	var it := create_tween()
+	it.tween_interval(0.3)
+	it.tween_property(icon, "scale", base * 1.08, 0.12).set_trans(Tween.TRANS_SINE)
+	it.tween_callback(func(): poof.emitting = true)
+	it.tween_property(icon, "scale", base * 0.1, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	it.parallel().tween_property(icon, "modulate:a", 0.0, 0.2).set_delay(0.04)
+	it.tween_callback(icon.queue_free)
+
 	var tw := create_tween()
+	tw.tween_interval(0.55)
 	tw.tween_property(glow, "modulate:a", 1.0, 0.4)
 	tw.parallel().tween_property(chara, "scale", Vector2(s, s) * 1.12, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.1)
 	tw.tween_property(chara, "scale", Vector2(s, s), 0.12)
@@ -94,11 +130,11 @@ func _ready() -> void:
 	tw.tween_property(chara, "scale", Vector2(s * 1.05, s * 0.95), 0.1)
 	tw.tween_property(chara, "scale", Vector2(s, s), 0.12)
 	tw.tween_interval(maxf(DURATION - 1.55, 0.2))
-	tw.tween_callback(func(): UiKit.go_scene(self, "res://scenes/loading.tscn"))
+	tw.tween_callback(func(): UiKit.crossfade_scene(self, "res://scenes/loading.tscn"))
 	for a in args:
 		if a.begins_with("--splash-shot="):
 			var path := a.substr(14)
-			for t in [0.25, 0.6, 1.0, 1.6]:
+			for t in [0.25, 0.6, 1.0, 1.6]:  # örnek kareler
 				await get_tree().create_timer(t - (0.0 if t == 0.25 else [0.25, 0.6, 1.0, 1.6][[0.25, 0.6, 1.0, 1.6].find(t) - 1])).timeout
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png(path.replace(".png", "_%d.png" % int(t * 100)))

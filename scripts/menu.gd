@@ -35,6 +35,7 @@ static var crash_shown := false
 func _ready() -> void:
 	randomize()
 	_build_ui()
+	Sfx.play_music("lobi")
 	if Progress.pending_gift == "":
 		for k in Progress.GAME_BOOSTERS:
 			if Progress.unlocked > Progress.GAME_BOOSTER_LEVEL[k] and not Progress.was_seen("gift_" + k):
@@ -62,6 +63,9 @@ func _ready() -> void:
 func _snap(path: String, suffix: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(path.replace(".png", suffix + ".png"))
+	if UiAudit.enabled():
+		await get_tree().create_timer(0.8).timeout
+		await UiAudit.run(self, "menu" + suffix)
 
 
 func _shot(path: String) -> void:
@@ -299,24 +303,26 @@ func _build_top_bar() -> void:
 	var nx0 := 132.0
 	var nx1 := card.size.x - 16.0
 	name_label = _label(Progress.display_name(), 42, UiKit.CREAM, 10)
-	name_label.position = Vector2(nx0, 14)
-	name_label.size = Vector2(nx1 - nx0, 56)
+	# Kartın iç alanı y 13-123: ad üst yarıda (18-66), yıldız satırı alt yarıda (66-114)
+	name_label.position = Vector2(nx0, 18)
+	name_label.size = Vector2(nx1 - nx0, 48)
 	card.add_child(name_label)
 	# Yıldız + sayı, grup olarak ortalı
 	var srow := HBoxContainer.new()
 	srow.alignment = BoxContainer.ALIGNMENT_CENTER
 	srow.add_theme_constant_override("separation", 6)
 	srow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	srow.position = Vector2(nx0, 70)
-	srow.size = Vector2(nx1 - nx0, 56)
-	srow.add_child(_tex_rect("res://assets/ustbar/yildiz.png", Vector2(52, 52)))
-	star_label = UiKit.label("", 42, Color("ffe678"), 10, Color("502800"))
-	star_label.custom_minimum_size = Vector2(0, 56)
+	srow.position = Vector2(nx0, 68)
+	srow.size = Vector2(nx1 - nx0, 46)
+	var sic := _tex_rect("res://assets/ustbar/yildiz.png", Vector2(44, 44))
+	sic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	srow.add_child(sic)
+	star_label = UiKit.label("", 38, Color("ffe678"), 9, Color("502800"))
+	star_label.custom_minimum_size = Vector2(0, 46)
 	srow.add_child(star_label)
 	card.add_child(srow)
 	UiKit.tactile_area(card, _open_profile)
 	hud_root.add_child(card)
-	home_items.append(card)
 	# --- altın ve can
 	var coin := _res_pill("res://assets/ustbar/altin.png", 424.0, 650.0, yc, false, func(): _select_tab(0))
 	hud_root.add_child(coin)
@@ -363,7 +369,7 @@ func _update_lives() -> void:
 		star_label.text = UiKit.short_number(Progress.total_stars)
 	if name_label:
 		name_label.text = Progress.display_name()
-		name_label.add_theme_font_size_override("font_size", 42)
+		name_label.add_theme_font_size_override("font_size", 40)
 		UiKit.shrink_to_fit(name_label, name_label.size.x - 6, 22)
 
 
@@ -474,10 +480,10 @@ func _build_play(vs: Vector2) -> void:
 	var rl := _label(rtext, 36, UiKit.CREAM, 8)
 	var font: Font = rl.get_theme_font("font")
 	var tw_ := font.get_string_size(rtext, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x
-	var rw := minf(tw_ + 130.0, vs.x - 120.0)
+	var rw := minf(tw_ + 150.0, vs.x - 120.0)
 	var rib := Control.new()
 	rib.size = Vector2(rw, 64)
-	rib.position = Vector2(round((vs.x - rw) * 0.5 + 20.0), play.position.y - 84.0)
+	rib.position = Vector2(round((vs.x - rw) * 0.5), play.position.y - 84.0)
 	var rbg := Panel.new()
 	rbg.add_theme_stylebox_override("panel", _flat(Color(0.03, 0.2, 0.27, 0.9), Color("f3be3c"), 3, 32))
 	rbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -485,9 +491,10 @@ func _build_play(vs: Vector2) -> void:
 	var ric := _tex_rect("res://assets/nav/nav_ana.png", Vector2(84, 84))
 	ric.position = Vector2(-34, -14)
 	rib.add_child(ric)
-	rl.position = Vector2(54, 0)
-	rl.size = Vector2(rw - 66, 64)
-	UiKit.shrink_to_fit(rl, rw - 76, 22)
+	# Yazı hapın tam ortasında; simge solda dışarı taştığı için iki yanda eşit iç boşluk
+	rl.position = Vector2(60, 0)
+	rl.size = Vector2(rw - 120, 64)
+	UiKit.shrink_to_fit(rl, rw - 130, 22)
 	rib.add_child(rl)
 	UiKit.tactile_area(rib, _open_levels)
 	hud_root.add_child(rib)
@@ -550,6 +557,8 @@ func _build_nav(vs: Vector2) -> void:
 		cell.size = Vector2(slot, cap_h + 60 + ib + 14)
 		nav_layer.add_child(cell)
 		if i == tab:
+			# Uçtaki sekmede baloncuk ve adı kapsülün içinde kalsın
+			cx = clampf(cx, cap_x + 112.0, cap_x + cap_w - 112.0)
 			var bs := 170.0
 			var by := cap_y - 62.0
 			var bub := _nine("res://assets/nav/nav_secili.png", 70)
@@ -562,9 +571,9 @@ func _build_nav(vs: Vector2) -> void:
 			icon.pivot_offset = Vector2(sz * 0.5, sz * 0.5)
 			nav_layer.add_child(icon)
 			var lb := _label(tr(NAV_ITEMS[i][0]), 34, Color("fffaeb"), 9)
-			lb.position = Vector2(cx - slot * 0.5 - 14.0, by + bs - 2.0)
-			lb.size = Vector2(slot + 28.0, cap_y + cap_h - 8.0 - (by + bs - 2.0))
-			UiKit.shrink_to_fit(lb, slot + 20.0, 20)
+			lb.position = Vector2(cx - 100.0, by + bs - 2.0)
+			lb.size = Vector2(200.0, cap_y + cap_h - 10.0 - (by + bs - 2.0))
+			UiKit.shrink_to_fit(lb, 190.0, 20)
 			nav_layer.add_child(lb)
 			icon.scale = Vector2(0.8, 0.8)
 			var pop := icon.create_tween()
@@ -582,6 +591,7 @@ func _select_tab(i: int) -> void:
 	if i == tab and (i == HOME_TAB or page_root.get_child_count() > 0):
 		return
 	tab = i
+	Sfx.play("sekme")
 	Settings.vibrate(12)
 	for ch in page_root.get_children():
 		ch.queue_free()
@@ -637,9 +647,13 @@ func _build_soon_page(i: int) -> void:
 	var bob := ic.create_tween().set_loops()
 	bob.tween_property(ic, "scale", Vector2(1.06, 1.06), 0.9).set_trans(Tween.TRANS_SINE)
 	bob.tween_property(ic, "scale", Vector2.ONE, 0.9).set_trans(Tween.TRANS_SINE)
-	var bx := UiPopup.box(160)
-	bx.get_node("Items").add_child(UiPopup.box_text(tr("SOON_PAGE"), 54))
-	bx.get_node("Items").add_child(UiPopup.box_text(tr("SOON_PAGE_TEXT"), 36))
+	var bx := UiPopup.box(0)
+	var items: VBoxContainer = bx.get_node("Items")
+	items.add_theme_constant_override("separation", 10)
+	items.add_child(UiPopup.box_text(tr("SOON_PAGE"), 54))
+	var sub := UiPopup.box_text(tr("SOON_PAGE_TEXT"), 38)
+	sub.custom_minimum_size = Vector2(vs.x - 420, 0)
+	items.add_child(UiPopup.centered(sub))
 	v.add_child(bx)
 
 
@@ -912,6 +926,7 @@ func _open_profile() -> void:
 		Progress.avatar = state["avatar"]
 		Progress.save_progress()
 		_refresh_profile_card()
+		Sfx.play("kaydet")
 		p.close())
 	# Kullanıcı kimliği (dokununca kopyalanır)
 	var idl := UiKit.label(tr("USER_ID") % Progress.player_id, 30, UiKit.CREAM, 6)
@@ -1063,6 +1078,7 @@ func _celebrate_scene(test := false) -> void:
 	var s := Regions.scene_of_level(reached)
 	var r := Regions.of_level(reached)
 	var idx := Regions.scene_index(reached)
+	Sfx.play("yeni_sahne")
 	if not test:
 		Progress.mark_seen("scene_%d_%d" % [r["index"], idx])
 	var prev: Dictionary = r["scenes"][maxi(idx - 2, 0)]
@@ -1215,6 +1231,7 @@ func _show_crash_report(after_crash: bool) -> void:
 
 ## Güçlendiricinin açıldığı bölüm bitince: ana sayfada "Hediye!" penceresi, x3.
 func _show_gift(k: String) -> void:
+	Sfx.play("kilit_acildi")
 	await get_tree().create_timer(0.5).timeout
 	var g := UiPopup.open(hud_root, tr("GIFT_TITLE"), 820, false)
 	var bx := UiPopup.box()
@@ -1239,14 +1256,22 @@ func _show_gift(k: String) -> void:
 ## Ayarlar penceresi: ses / müzik / titreşim düğmeleri, Dil, Yardım ve Destek, Kullanıcı Kimliği.
 func _open_settings() -> void:
 	var p := UiPopup.open(hud_root, tr("SET_TITLE"), 900)
+	# Ses efektleri ve müzik seviye çubukları, altında titreşim
 	var bx := UiPopup.box()
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 40)
-	row.add_child(_toggle("SET_SOUND", "ses", func(): return Settings.sound, func(on): Settings.sound = on))
-	row.add_child(_toggle("SET_MUSIC", "muzik", func(): return Settings.music, func(on): Settings.music = on))
-	row.add_child(_toggle("SET_VIBRATION", "titresim", func(): return Settings.vibration, func(on): Settings.vibration = on))
-	bx.get_node("Items").add_child(row)
+	var items: VBoxContainer = bx.get_node("Items")
+	items.add_theme_constant_override("separation", 22)
+	for kind in [["sfx", "SET_SOUND"], ["music", "SET_MUSIC"]]:
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 4)
+		var lb := UiKit.label(tr(kind[1]), 36, UiKit.BOX_TEXT, 0)
+		lb.custom_minimum_size = Vector2(640, 44)
+		col.add_child(lb)
+		col.add_child(UiKit.volume_row(kind[0], 640))
+		items.add_child(_center(col))
+	var vrow := HBoxContainer.new()
+	vrow.alignment = BoxContainer.ALIGNMENT_CENTER
+	vrow.add_child(_toggle("SET_VIBRATION", "titresim", func(): return Settings.vibration, func(on): Settings.vibration = on))
+	items.add_child(vrow)
 	p.body.add_child(bx)
 	var lang := _icon_button(tr("SET_LANGUAGE"), "res://assets/ikon/ik_dil.png", 700)
 	lang.pressed.connect(func():
@@ -1370,5 +1395,6 @@ func _open_language() -> void:
 		p.close()
 		if state["sel"] != Settings.current_language():
 			Settings.set_language(state["sel"])
+			Sfx.play("kaydet")
 			get_tree().reload_current_scene())
 	p.body.add_child(UiPopup.centered(save))

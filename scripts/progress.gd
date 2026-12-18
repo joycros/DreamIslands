@@ -115,9 +115,11 @@ func add_coins(n: int) -> void:
 ## Altın yeterse harcar ve true döner.
 func spend(n: int) -> bool:
 	if coins < n:
+		Sfx.play("hata")
 		return false
 	coins -= n
 	save_progress()
+	Sfx.play("satin_alma")
 	return true
 
 

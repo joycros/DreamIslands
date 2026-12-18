@@ -21,6 +21,9 @@ const FALLBACK_FONTS := [
 
 var music := true
 var sound := true
+## Ses seviyeleri (0-1). Başlangıçta ikisi de kısık: efektler %50, müzik %40.
+var sfx_volume := 0.5
+var music_volume := 0.4
 var vibration := true
 var notifications := true
 var _rtl := false
@@ -93,7 +96,11 @@ func save_settings() -> void:
 	if f:
 		f.store_string(JSON.stringify({
 			"music": music, "sound": sound, "vibration": vibration, "language": language, "notifications": notifications,
+			"sfx_volume": sfx_volume, "music_volume": music_volume,
 		}))
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx:
+		sfx.apply_volumes()
 
 
 func load_settings() -> void:
@@ -110,3 +117,5 @@ func load_settings() -> void:
 	vibration = bool(d.get("vibration", true))
 	notifications = bool(d.get("notifications", true))
 	language = str(d.get("language", ""))
+	sfx_volume = clampf(float(d.get("sfx_volume", 0.5)), 0.0, 1.0)
+	music_volume = clampf(float(d.get("music_volume", 0.4)), 0.0, 1.0)

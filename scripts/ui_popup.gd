@@ -25,6 +25,7 @@ static func open(parent: Node, title: String, width := 880.0, closable := true) 
 	var p := UiPopup.new()
 	p._build(title, width, closable)
 	parent.add_child(p)
+	Sfx.play("pencere_ac")
 	return p
 
 
@@ -67,6 +68,7 @@ func _fit() -> void:
 	holder.custom_minimum_size = panel.size
 	# Şerit gövdeden biraz dar; X düğmesi sağ uçta, yazı şeridin ortasında.
 	var bw := panel.size.x - 40.0
+	banner.custom_minimum_size = Vector2(bw, BANNER_H)
 	banner.size = Vector2(bw, BANNER_H)
 	banner.position = Vector2(20.0, -BANNER_RISE)
 	if close_btn:
@@ -85,6 +87,7 @@ func close() -> void:
 	if _closing:
 		return
 	_closing = true
+	Sfx.play("pencere_kapa")
 	closed.emit()
 	UiKit.popup_out(self, dim, holder)
 

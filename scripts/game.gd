@@ -399,6 +399,11 @@ func _ready() -> void:
 					ch.queue_free()
 				await _wait(0.5)
 				await _snap(fp.replace(".png", "_board.png"))
+				_open_game_menu()
+				await _wait(0.6)
+				await _snap(fp.replace(".png", "_gmenu.png"))
+				_close_game_menu()
+				await _wait(0.4)
 				score = int(star_th[1] * 0.6)
 				moves_at_win = 6
 				await _wait(1.0)
@@ -807,6 +812,24 @@ func _open_game_menu() -> void:
 		var delay := (n - 1 - i) * 0.035
 		tw.tween_property(b, "scale", Vector2.ONE, 0.22).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_property(b, "modulate:a", 1.0, 0.12).set_delay(delay)
+	# Ses / müzik seviye çubukları: müzik ve ses düğmelerinin solunda, aynı hizada birer hap
+	for k in 2:
+		var kind := "music" if k == 0 else "sfx"
+		var card := PanelContainer.new()
+		var csb := make_panel_style(Color(1, 0.97, 0.9, 0.98), GOLD, 40, 6)
+		csb.content_margin_left = 30
+		csb.content_margin_right = 30
+		csb.content_margin_top = 10
+		csb.content_margin_bottom = 10
+		card.add_theme_stylebox_override("panel", csb)
+		card.add_child(UiKit.volume_row(kind, 470, 104, false))
+		game_menu.add_child(card)
+		var by := menu_btn.position.y - (n - 1 - (2 + k)) * (size.y + gap)
+		card.reset_size()
+		var ch := card.get_combined_minimum_size().y
+		card.position = Vector2(menu_btn.position.x - 470 - 60 - 22, by + (size.y - ch) * 0.5)
+		card.modulate.a = 0.0
+		card.create_tween().tween_property(card, "modulate:a", 1.0, 0.18).set_delay(0.08)
 
 
 ## Oyun içi menü düğmesi: turkuaz (kapalı ayarda gri) yuvarlak, üstünde krem simge; kapat = kırmızı X.
@@ -852,6 +875,9 @@ func _paint_menu_button(c: Control, key: String) -> void:
 func _toggle_setting(key: String) -> void:
 	Settings.set(key, not Settings.get(key))
 	Settings.save_settings()
+	Sfx.apply_volumes()
+	for r in get_tree().get_nodes_in_group("volume_rows"):
+		r.get_meta("paint").call()
 	var names := {"music": "muzik", "sound": "ses", "vibration": "titresim"}
 	var b: Control = game_menu.get_node_or_null(names[key])
 	if b:
@@ -883,6 +909,8 @@ func _confirm_quit() -> void:
 func _snap(path: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(path)
+	if UiAudit.enabled():
+		await UiAudit.run(self, "game_" + path.get_file().get_basename())
 
 
 func go_menu() -> void:
@@ -940,6 +968,7 @@ func start_level(n: int, with_tutorial := true, with_tip := true) -> void:
 	flyers.clear()
 	if not test_mode:
 		CrashLog.crumb("bölüm %d başlıyor" % n)
+		Sfx.play_music("oyun_%d" % ((n - 1) % 4 + 1))
 	level_num = n
 	if bg_img:
 		bg_img.texture = load(Regions.level_bg(n))
@@ -1079,6 +1108,8 @@ func start_level(n: int, with_tutorial := true, with_tip := true) -> void:
 		tw.tween_property(booster_slots, "modulate:a", 1.0, 0.3).set_delay(0.25)
 		tw.tween_property(menu_btn, "modulate:a", 1.0, 0.3).set_delay(0.25)
 		await _tw_wait(tw, 3.0)
+	if not fast_mode:
+		Sfx.play("acilis")
 	await _intro_drop()
 	if not test_mode:
 		_goal_sparkle()
@@ -1806,6 +1837,7 @@ func do_swap(a: Vector2i, b: Vector2i) -> void:
 		await _after_turn()
 		return
 	if find_groups().is_empty():
+		Sfx.play("gecersiz")
 		_swap_data(a, b)
 		await _animate_swap(a, b)
 		busy = false
@@ -1818,6 +1850,8 @@ func do_swap(a: Vector2i, b: Vector2i) -> void:
 
 
 func _animate_swap(a: Vector2i, b: Vector2i) -> void:
+	if not fast_mode:
+		Sfx.play("degistir")
 	var tw := create_tween().set_parallel()
 	var first := true
 	for c in [b, a]:
@@ -1942,6 +1976,8 @@ func _refill_blocked() -> int:
 func clear_groups(groups: Array, preferred: Array, combo: int) -> void:
 	var hit_boxes := {}
 	var new_specials := []
+	if not fast_mode and not groups.is_empty():
+		Sfx.play("patlama", 1.0 + minf(combo, 8) * 0.06)
 	for g in groups:
 		var cells: Array = g["cells"]
 		var place := INVALID
@@ -1975,6 +2011,8 @@ func clear_groups(groups: Array, preferred: Array, combo: int) -> void:
 		else:
 			damage_box(bc)
 	await _wait(CLEAR_TIME)
+	if not new_specials.is_empty() and not fast_mode:
+		Sfx.play("ozel_olusma")
 	for ns in new_specials:
 		var c: Vector2i = ns[0]
 		if not is_empty_slot(c):
@@ -2043,6 +2081,8 @@ func decrease_shadow(c: Vector2i) -> void:
 		return
 	var was: int = shadow[c.x][c.y]
 	shadow[c.x][c.y] -= 1
+	if not fast_mode and not under_fog:
+		Sfx.play("kar_dagilma" if was == 3 else "cimen_kesme", randf_range(0.95, 1.06))
 	if shadow[c.x][c.y] == 0:
 		goal_hit("shadow", global_cell_pos(c), tex_shadow)
 	if not fast_mode:
@@ -2078,6 +2118,8 @@ func damage_box(c: Vector2i) -> void:
 	if box[c.x][c.y] <= 0:
 		return
 	box[c.x][c.y] -= 1
+	if not fast_mode:
+		Sfx.play("kasa_kirilma", 1.0 if box[c.x][c.y] == 0 else 1.12)
 	var n: Sprite2D = box_node[c.x][c.y]
 	if box[c.x][c.y] == 0:
 		box_node[c.x][c.y] = null
@@ -2134,6 +2176,8 @@ func collect_gold(c: Vector2i) -> void:
 func break_jar(c: Vector2i) -> void:
 	if special[c.x][c.y] != Sp.JAR:
 		return
+	if not fast_mode:
+		Sfx.play("vazo_kirilma", randf_range(0.95, 1.06))
 	var n: Sprite2D = piece_node[c.x][c.y]
 	special[c.x][c.y] = Sp.NONE
 	color[c.x][c.y] = -1
@@ -2627,6 +2671,8 @@ func _crosshair(c: Vector2i) -> Node2D:
 ## hedefe yay çizerek uçar (gittiği yöne yatar), hedefe çakılır. Taşıdığı özel taş varsa altında asılıdır,
 ## inince o ateşlenir.
 func _fly_firefly(from: Vector2i, to: Vector2i, carry: int) -> void:
+	if not fast_mode:
+		Sfx.play("ucan_top")
 	if fast_mode:
 		if carry != Sp.NONE:
 			hit_cell(to)
@@ -2927,6 +2973,8 @@ func _lantern_convert(c: Vector2i, into: int) -> void:
 
 ## İki güçlendirici birbirine kaydırılınca.
 func _combo(a: Vector2i, b: Vector2i) -> void:
+	if not fast_mode:
+		Sfx.play("kombo_patlama")
 	var spa: int = special[a.x][a.y]
 	var spb: int = special[b.x][b.y]
 	var na: Sprite2D = piece_node[a.x][a.y]
@@ -3430,6 +3478,7 @@ func apply_gravity() -> void:
 		tw.tween_method(func(t: float):
 			if is_instance_valid(n):
 				n.position = _along(pts, t * dist), 0.0, 1.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func(): Sfx.play("oturma", randf_range(0.92, 1.1)))
 		var b := base_scale()
 		tw.tween_property(n, "scale", Vector2(b.x * 1.14, b.y * 0.82), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_property(n, "scale", Vector2(b.x * 0.96, b.y * 1.05), 0.08)
@@ -3545,6 +3594,10 @@ func goal_hit(key: String, from_global: Vector2, tex: Texture2D) -> void:
 		goal_fly_live -= 1
 		s.queue_free()
 		update_hud()
+		if goals.get(key, 1) <= 0 and key != "gold":
+			Sfx.play("hedef_tamam")
+		else:
+			Sfx.play("hedef_toplama", randf_range(0.97, 1.08))
 		_pop(icon))
 
 
@@ -3589,6 +3642,8 @@ func check_end() -> void:
 ## "Bölüm Tamamlandı!": altın çerçeveli şerit zıplayarak iner, havai fişekler.
 func _celebrate() -> void:
 	CrashLog.crumb("kutlama")
+	Sfx.duck()
+	Sfx.play("kazanma")
 	var vs := get_viewport_rect().size
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -4169,6 +4224,7 @@ func _shake(power: float) -> void:
 func _fx_hammer(c: Vector2i) -> void:
 	if fast_mode:
 		return
+	Sfx.play("cekic")
 	var t: Texture2D = load(GB_TEX["cekic"])
 	var h := Sprite2D.new()
 	h.texture = t
@@ -4204,6 +4260,7 @@ func _fx_harpoon(row: int) -> void:
 	var hs: Sprite2D = null
 	var rope: Line2D = null
 	if not fast_mode:
+		Sfx.play("zipkin")
 		hs = Sprite2D.new()
 		hs.texture = t
 		var k := CELL * 1.9 / float(t.get_width())
@@ -4252,6 +4309,7 @@ func _fx_anchor(col: int) -> void:
 	var an: Sprite2D = null
 	var chain_l: Line2D = null
 	if not fast_mode:
+		Sfx.play("capa")
 		an = Sprite2D.new()
 		an.texture = t
 		var k := CELL * 1.8 / float(t.get_height())
@@ -4299,6 +4357,7 @@ func _fx_anchor(col: int) -> void:
 func _fx_dice() -> void:
 	if fast_mode:
 		return
+	Sfx.play("zar")
 	var t: Texture2D = load(GB_TEX["zar"])
 	var d := Sprite2D.new()
 	d.texture = t
@@ -4402,6 +4461,7 @@ func _update_fxq(delta: float) -> void:
 func _fx_rocket(c: Vector2i, horiz: bool, big := 1.0) -> void:
 	if fast_mode:
 		return
+	Sfx.play("roket")
 	var tex: Texture2D = tex_sp[Sp.ROCKET_H]
 	var w := float(tex.get_width())
 	var h := float(tex.get_height())
@@ -4520,6 +4580,7 @@ func _fx_rocket(c: Vector2i, horiz: bool, big := 1.0) -> void:
 func _fx_bomb(c: Vector2i, radius_cells: float) -> void:
 	if fast_mode:
 		return
+	Sfx.play("bomba", 1.0 if radius_cells < 2.5 else 0.88)
 	var at := cell_pos(c)
 	_flash(at, Color(1, 0.95, 0.75), radius_cells * 2.6)
 	_debris(at, ["bomba_kabuk1", "bomba_kabuk2", "bomba_kabuk3", "bomba_kabuk4", "bomba_yildiz", "bomba_fitil"], 6, 0.5, Vector2(2.6, 4.6), 0.9, 0.0, true)
@@ -4669,6 +4730,7 @@ func _globe_orb(c: Vector2i, power := 1.0) -> Node2D:
 	fx_root.add_child(root)
 	if fast_mode:
 		return root
+	Sfx.play("kure")
 	var halo := Sprite2D.new()
 	halo.texture = tex_fx["glow"]
 	halo.material = fx_add
@@ -4741,6 +4803,9 @@ func show_toast(text: String, hold := 0.6) -> void:
 	if _toast_tw and _toast_tw.is_valid():
 		_toast_tw.kill()
 	toast_label.text = text
+	# Övgü yazısı her zaman tahtanın tam ortasında
+	var bc := (global_cell_pos(Vector2i(0, 0)) + global_cell_pos(Vector2i(COLS - 1, ROWS - 1))) * 0.5
+	toast_label.global_position = bc - toast_label.size * 0.5
 	toast_label.pivot_offset = toast_label.size * 0.5
 	toast_label.modulate.a = 1.0
 	toast_label.scale = Vector2(0.4, 0.4)
@@ -5076,10 +5141,12 @@ func _build_hud() -> void:
 	goal_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	goal_row.add_theme_constant_override("separation", int(46 * k))
 	goal_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	goal_row.position = well.position * k
+	# Simge + sağ alttaki sayı birlikte kutunun ortasında: simge küçük, sayı kutudan taşmaz;
+	# sayı aşağı sarktığı için grup biraz yukarı alınır.
+	goal_icon_size = well.size.y * k * 0.70
+	goal_row.position = well.position * k - Vector2(0, goal_icon_size * 0.07)
 	goal_row.size = well.size * k
 	top.add_child(goal_row)
-	goal_icon_size = well.size.y * k * 0.86
 
 	# Hamle (küçük krem kutu)
 	moves_label = make_label("", int(170 * k), Color("1d4f73"), 0)
@@ -5303,6 +5370,7 @@ func _on_booster_slot(k: String) -> void:
 	if k == "zar":
 		_use_booster(k, INVALID)
 		return
+	Sfx.play("guclendirici")
 	booster_mode = k
 	_refresh_booster_slots()
 	show_toast(tr("PICK_CELL"), 0.9)
@@ -5436,8 +5504,16 @@ func _build_goal_hud() -> void:
 		goal_icons[k] = item
 
 
+var _warned_moves := false
+
+
 func update_hud() -> void:
 	moves_label.text = str(maxi(moves_left, 0))
+	if moves_left == 5 and not _warned_moves and not fast_mode and not game_over:
+		_warned_moves = true
+		Sfx.play("son_hamleler")
+	elif moves_left > 5:
+		_warned_moves = false
 	moves_label.add_theme_color_override("font_color", Color("e0362c") if moves_left <= 5 else Color("3a2470"))
 	level_label.text = tr("LEVEL_N") % level_num
 	for k in goal_labels.keys():
@@ -5661,13 +5737,17 @@ func _show_result() -> void:
 		hop.tween_property(s_, "scale", Vector2(1.12, 1.12), 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		hop.tween_property(s_, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 		_star_burst(root, at)
+		Sfx.play("yildiz", [1.0, 1.12, 1.26][i])
 		Settings.vibrate(25)
 		await _wait(0.12)
 	var t3 := root.create_tween()
 	t3.tween_property(sub, "modulate:a", 1.0, 0.25)
 	t3.parallel().tween_property(hero, "position:y", hero_y, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t3.tween_property(pill, "modulate:a", 1.0, 0.2)
-	t3.tween_method(func(v: int): coin_l.text = "+%d" % v, 0, coins, 0.6)
+	t3.tween_method(func(v: int):
+		if coin_l.text != "+%d" % v:
+			Sfx.play("altin", 1.0 + 0.3 * float(v) / maxf(coins, 1))
+		coin_l.text = "+%d" % v, 0, coins, 0.6)
 	t3.tween_callback(func():
 		cont.disabled = false
 		var pulse := cont.create_tween().set_loops()
@@ -5779,6 +5859,8 @@ func _offer_moves() -> void:
 ## Kaybetme penceresi: kırık kalp, -1 can, Tekrar Dene -> giriş penceresi, X -> ana sayfa.
 func _show_lose() -> void:
 	CrashLog.crumb("kaybetme penceresi")
+	Sfx.duck()
+	Sfx.play("kaybetme")
 	game_over = true
 	Progress.lose_life()
 	var p := UiPopup.open(hud_root, tr("LOSE_TITLE"), 880)
