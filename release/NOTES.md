@@ -1,2 +1,8 @@
-- Oyun içi menüde müzik ve ses düğmeleri yalnızca aç/kapa (yanlarındaki çubuklar kaldırıldı)
-- Ses ve müzik seviyesi ana menüdeki Ayarlar penceresinden ayarlanır
+- Bomba, havai fişek ve uçan top için yeni, daha güçlü sesler
+- Dev bomba (bomba+bomba) ve bomba+havai fişek birleşimi için özel sesler
+- Bomba+havai fişek birleşimi: 3 satırda ve 3 sütunda yan yana havai fişekler
+- Ses zamanlaması: sesler gecikmesiz çalar, patlama sesi görüntüdeki vuruş anına denk gelir
+- Yazılar şeritlerin, düğmelerin ve pencerelerin içinde tam ortalı (tüm dillerde)
+- Oyundan çıkıp girince yarıda kalan bölüme kalınan yerden devam
+- Puan kazanımı %25 arttı
+- Dikey havai fişekler bölüm başında yatık görünmüyor
