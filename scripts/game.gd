@@ -812,24 +812,6 @@ func _open_game_menu() -> void:
 		var delay := (n - 1 - i) * 0.035
 		tw.tween_property(b, "scale", Vector2.ONE, 0.22).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_property(b, "modulate:a", 1.0, 0.12).set_delay(delay)
-	# Ses / müzik seviye çubukları: müzik ve ses düğmelerinin solunda, aynı hizada birer hap
-	for k in 2:
-		var kind := "music" if k == 0 else "sfx"
-		var card := PanelContainer.new()
-		var csb := make_panel_style(Color(1, 0.97, 0.9, 0.98), GOLD, 40, 6)
-		csb.content_margin_left = 30
-		csb.content_margin_right = 30
-		csb.content_margin_top = 10
-		csb.content_margin_bottom = 10
-		card.add_theme_stylebox_override("panel", csb)
-		card.add_child(UiKit.volume_row(kind, 470, 104, false))
-		game_menu.add_child(card)
-		var by := menu_btn.position.y - (n - 1 - (2 + k)) * (size.y + gap)
-		card.reset_size()
-		var ch := card.get_combined_minimum_size().y
-		card.position = Vector2(menu_btn.position.x - 470 - 60 - 22, by + (size.y - ch) * 0.5)
-		card.modulate.a = 0.0
-		card.create_tween().tween_property(card, "modulate:a", 1.0, 0.18).set_delay(0.08)
 
 
 ## Oyun içi menü düğmesi: turkuaz (kapalı ayarda gri) yuvarlak, üstünde krem simge; kapat = kırmızı X.
@@ -874,10 +856,13 @@ func _paint_menu_button(c: Control, key: String) -> void:
 
 func _toggle_setting(key: String) -> void:
 	Settings.set(key, not Settings.get(key))
+	# Seviye sıfıra çekilmişse düğmeyle açınca duyulur bir seviyeye dön
+	if key == "music" and Settings.music and Settings.music_volume < 0.05:
+		Settings.music_volume = 0.4
+	if key == "sound" and Settings.sound and Settings.sfx_volume < 0.05:
+		Settings.sfx_volume = 0.5
 	Settings.save_settings()
 	Sfx.apply_volumes()
-	for r in get_tree().get_nodes_in_group("volume_rows"):
-		r.get_meta("paint").call()
 	var names := {"music": "muzik", "sound": "ses", "vibration": "titresim"}
 	var b: Control = game_menu.get_node_or_null(names[key])
 	if b:
