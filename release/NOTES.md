@@ -1,8 +1,1 @@
-- Oyuna sesler geldi: taş patlama, vazo/kasa kırılma, çimen, kar, roket, bomba, güçlendiriciler, kazanma/kaybetme ve menü sesleri
-- Müzik: lobi müziği ve 4 oyun müziği (bölümlere göre değişir), kesintisiz döngü
-- Ayarlar ve oyun içi menüde Ses ve Müzik seviye çubukları (başlangıçta kısık: %50 / %40), simgeye dokununca sessiz
-- Yeni açılış: mor zemin üzerinde yuvarlak köşeli uygulama simgesi, pırıltıyla Joycros logosuna geçiş, yükleme ekranına siyah boşluksuz geçiş
-- Açılır pencere başlıkları tam ortada; düğme yazıları dikeyde ortalandı
-- Profil kartı her sekmede görünür, yıldız satırı kartın içinde
-- Boş yıldız yuvası temiz kesildi
-- Yazı ortalama kontrolü (Türkçe, Almanca, Rusça, Japonca, Arapça) ve düzeltmeleri
+- Açılır pencerelerin başlık şeridi sağa kaymıyordu gibi görünse de kayıyordu; artık pencereyle tam ortalı (Yeni Bölge Yakında, Ayarlar, Çıkış, Hamle Bitti ve diğerleri)
