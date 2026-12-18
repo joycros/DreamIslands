@@ -1,1 +1,2 @@
-- Açılır pencerelerin başlık şeridi sağa kaymıyordu gibi görünse de kayıyordu; artık pencereyle tam ortalı (Yeni Bölge Yakında, Ayarlar, Çıkış, Hamle Bitti ve diğerleri)
+- Oyun içi menüde müzik ve ses düğmeleri yalnızca aç/kapa (yanlarındaki çubuklar kaldırıldı)
+- Ses ve müzik seviyesi ana menüdeki Ayarlar penceresinden ayarlanır
